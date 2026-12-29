@@ -56,7 +56,9 @@ export const still=()=>S.uhr>=spurFrei&&!stimme.spricht
 const reserviere=()=>still()&&(spurFrei=S.uhr+.2,true)
 function belege(s){spurFrei=S.uhr+s;stimme.maske(s+.25)}
 export async function sag(id,{von=null,x,z,y,tief=0,hall=0,v=1}={}){
-  const [name,text]=dialog[id],f=von||leute[name];await bis(reserviere,20)
+  const [name,text]=dialog[id],f=von||leute[name]
+  // Bei Dauerlärm am Mikro nicht ewig warten: Aufnahme verwerfen, dann ist die Spur frei.
+  if(!await bis(reserviere,5)){stimme.verwerfe();stimme.maske(.4);await bis(reserviere,20)}
   const p=x!==undefined?{x,z,y:y??1.2}:{x:f.x,z:f.z,y:hoehe(f.x,f.z)+(f.haltung==='steht'?1.6:1)}
   const o=ton.spiele(id,{...p,v:1.25*v,tief,hall:hall+(S.nacht?.06:0),nah:tief?6:4,rolle:.55}),d=(o?.dauer??Math.max(1.6,text.length/15))+.22
   belege(d);S.protokoll.push({t:S.uhr,art:'stimme',id,d});if(!x&&f)f.spricht=1

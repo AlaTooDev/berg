@@ -57,17 +57,17 @@ async function kapitel1(){
   S.wegIch=S.spur.slice(-190).map(p=>[...p])
   await warte(.8);await sag('ruhe')
   await getan({id:'matte',ort:()=>zelt.welt(0,.3,.7),r:3,tat:0})
-  S.frei=false;geraeusch('zelt',{v:.4});await fahre({x:EIN.x,z:EIN.z,yaw:RAUS+pi,pitch:-.25,haltung:'hockt'},1.3);S.durchs=true
-  await fahre({x:LIEG.x,z:LIEG.z,yaw:RAUS,pitch:.03,haltung:'liegt'},2);S.blickrahmen=[RAUS,.75];S.spannung=0
-  await warte(2.2)
-  // Der stumme Wanderer. Er macht kein Geräusch, nicht einmal Schritte.
-  stelle(wanderer,15.2,-3.3,0);const W=[wanderweg[3],wanderweg[4]]
+  // Der stumme Wanderer ist schon unterwegs, während du dich hinlegst. Er macht kein Geräusch, nicht einmal Schritte.
+  let tag=true;stelle(wanderer,15.2,-3.3,0);const kommt=(async()=>{for(const p of [wanderweg[3],wanderweg[4]])await gehe(wanderer,...p,1.4)})()
+  S.frei=false;geraeusch('zelt',{v:.4});await fahre({x:EIN.x,z:EIN.z,yaw:RAUS+pi,pitch:-.25,haltung:'hockt'},1.1);S.durchs=true
+  await fahre({x:LIEG.x,z:LIEG.z,yaw:RAUS,pitch:.03,haltung:'liegt'},1.7);S.blickrahmen=[RAUS,.75];S.spannung=0
   ton.schleifen.wiese?.laut(.05,1.6);S.leiser=true
-  for(const p of W)await gehe(wanderer,...p,1.25)
-  wanderer.schaut=[LIEG.x,hoehe(LIEG.x,LIEG.z)+.4,LIEG.z];await warte(3.4);wanderer.schaut=null
-  const fort=(async()=>{await gehe(wanderer,...wanderweg[5],1.25);await gehe(wanderer,...wanderweg[6],1.25);wanderer.o.visible=false})()
-  await warte(1.2);schauen(ben,leo);await sag('wer');await warte(.6);await sag('niemand');await fort
-  await warte(.8);await blende(1,2.4);S.blickrahmen=null
+  await kommt;lenke(wanderer.x,wanderer.z,2,.12);wanderer.schaut=[LIEG.x,hoehe(LIEG.x,LIEG.z)+.4,LIEG.z];await warte(2.8);wanderer.schaut=null
+  ;(async()=>{for(const p of [wanderweg[5],wanderweg[6]])if(tag)await gehe(wanderer,...p,1.4);if(tag)wanderer.o.visible=false})().catch(()=>{})
+  await warte(.5);schauen(ben,leo);await sag('wer');await warte(.4);await sag('niemand')
+  // Du entscheidest, wann du aufstehst. Wer liegen bleibt, döst bis zum Abend.
+  let auf2=false;const raus=ding({id:'auf',ort:()=>zelt.welt(0,.5,1.2),r:4,weite:130,tat:()=>{auf2=true}});tipp('Nach draußen tippen zum Aufstehen',8);await bis(()=>auf2,12);weg(raus)
+  if(auf2)geraeusch('zelt',{v:.4});await blende(1,1.4);S.blickrahmen=null;tag=false;wanderer.ziel=null;wanderer.o.visible=false
   /* ---- Abend am Feuer ---- */
   tageszeit('abend');sitzeAmFeuer();zelt.tuer(1);feuer.glut=.16;feuer.setze(0);setzeMich({x:VOR.x-.3,z:VOR.z-.2,yaw:RAUS,pitch:-.08});S.durchs=false
   await warte(.8);zeigeUhr('20:47',3);S.frei=true;await blende(0,2);schauen(ben,leo);await sag('pusten')
