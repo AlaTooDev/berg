@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="de"><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><meta name="theme-color" content="#0b1118"><link rel="icon" href="data:,">
+<title>Was der Berg behält</title>
+<style>
+@font-face{font-family:Anton;src:url(title.woff2)}
+:root{--l:max(16px,env(safe-area-inset-left));--r:max(16px,env(safe-area-inset-right));--o:max(12px,env(safe-area-inset-top));--u:max(14px,env(safe-area-inset-bottom));--glut:#ffb765;--schnee:#fbf1de;--nacht:#0b1118}
+*{box-sizing:border-box;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--nacht);color:var(--schnee);font:17px/1.4 ui-rounded,system-ui,sans-serif;overscroll-behavior:none}
+[hidden]{display:none!important}
+#welt,#hud,#blende,#enge,.blatt{position:fixed;inset:0;width:100%;height:100%}
+#enge{pointer-events:none;background:radial-gradient(ellipse at center,#0000 46%,#000a 100%);opacity:.35}
+#blende{background:#020406;pointer-events:none;opacity:0}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+button:focus-visible{outline:3px solid var(--glut);outline-offset:3px}
+.blatt{display:flex;flex-direction:column;justify-content:center;padding:var(--o) var(--r) var(--u) calc(var(--l) + 3vw)}
+#menue{background:linear-gradient(90deg,#070c12e8 0,#070c12a8 34%,#0000 66%)}
+h1,h2{font:400 clamp(38px,min(9vw,19vh),104px)/1.16 Anton,Impact,sans-serif;margin:0 0 .22em;letter-spacing:.012em}
+h2{font-size:clamp(30px,min(6.4vw,14vh),72px)}
+.blatt p{margin:0 0 16px;max-width:27em;font-size:clamp(14px,3.9vh,17px)}
+.reihe{display:flex;align-items:center;gap:22px;flex-wrap:wrap}
+.voll{background:var(--glut);color:#23150a;font-weight:700;border-radius:14px;min-height:52px;padding:0 26px}
+.voll:active{background:#ffd29b}.voll:disabled{opacity:.6}
+.leicht{min-height:48px;text-decoration:underline;text-underline-offset:5px;text-decoration-thickness:1px}
+.klein{font-size:14px;color:#d9cfbd}
+#pausenblatt,#abspann{background:#070c12c9}
+#hud{touch-action:none}
+#stick{position:absolute;left:0;top:0;opacity:0;transition:opacity .15s;pointer-events:none}
+#stick.an{opacity:1}
+#stick:before{content:'';position:absolute;width:128px;height:128px;margin:-64px;border-radius:50%;border:1.5px solid #fff5;background:#0b111826}
+#stick.rennt:before{border-color:var(--glut)}
+#knopf{position:absolute;width:46px;height:46px;margin:-23px;border-radius:50%;background:#fff3dcb0}
+.rund{position:absolute;top:var(--o);width:46px;height:46px;border-radius:50%;background:#0b111866;display:grid;place-items:center}
+.rund svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+#halt{right:var(--r)}#mikro{left:var(--l)}
+#mikro .strich{display:none}#mikro.stumm{color:var(--glut)}#mikro.stumm .strich{display:block}
+#pegel{--p:0;position:absolute;left:50%;bottom:calc(var(--u) - 4px);width:min(30vw,240px);height:3px;margin-left:calc(min(30vw,240px)/-2);border-radius:3px;background:#fff2;overflow:hidden}
+#pegel:before{content:'';position:absolute;inset:0;background:var(--schnee);border-radius:3px;transform:scaleX(var(--p));opacity:.75}
+#pegel.hoert:before{background:var(--glut);opacity:1}
+#pfiff{position:absolute;left:50%;bottom:var(--u);width:60px;height:60px;margin-left:-30px;border-radius:50%;background:#0b111880;border:1.5px solid #fff4;display:grid;place-items:center}
+#pfiff:active{background:var(--glut);color:#23150a}#pfiff svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#ut{position:absolute;left:50%;top:calc(var(--o) + 4px);transform:translateX(-50%);max-width:min(66vw,620px);padding:7px 15px;border-radius:12px;background:#070c12c4;text-align:center;text-wrap:balance;font-size:clamp(15px,4.2vh,19px);pointer-events:none}
+#tipp{position:absolute;left:50%;bottom:calc(var(--u) + 74px);transform:translateX(-50%);opacity:0;transition:opacity .5s;pointer-events:none;text-shadow:0 1px 3px #000,0 0 14px #000c;font-weight:600;text-align:center}
+#tipp.an{opacity:1}
+#dreh{display:none}
+@media(orientation:portrait){#dreh{position:fixed;inset:0;z-index:9;background:var(--nacht);display:grid;place-content:center;justify-items:center;gap:22px;text-align:center;padding:30px}#dreh svg{width:92px;stroke:var(--glut);fill:none;stroke-width:3;animation:kipp 2.6s ease-in-out infinite}@keyframes kipp{0%,25%{transform:rotate(0)}60%,100%{transform:rotate(90deg)}}}
+@media(prefers-reduced-motion:reduce){#dreh svg{animation:none;transform:rotate(90deg)}}
+</style>
+<canvas id="welt"></canvas><div id="enge"></div><div id="blende"></div>
+<div id="hud" hidden>
+  <div id="stick"><div id="knopf"></div></div>
+  <div id="pegel"></div><div id="tipp" role="status"></div><div id="ut" hidden></div>
+  <button id="mikro" class="rund"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/><path class="strich" d="M4 4l16 16"/></svg></button>
+  <button id="halt" class="rund" aria-label="Pause"><svg viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></svg></button>
+  <button id="pfiff" aria-label="Pfeifen: tippen ist laut, halten ist leise" hidden><svg viewBox="0 0 24 24"><path d="M3 8h11a5.5 5.5 0 1 1-5.4 6.6L8 12H3z"/><circle cx="14" cy="13.5" r="1.7"/><path d="M14 4.5V3M18 5.2l.8-1.3M10 5.2l-.8-1.3"/></svg></button>
+</div>
+<main id="menue" class="blatt"><h1>Was der Berg<br>behält</h1>
+  <p id="hinweis">Deine Stimme gehört zum Spiel. Kurze Aufnahmen bleiben nur auf diesem Gerät und werden am Ende gelöscht.</p>
+  <div class="reihe"><button id="start" class="voll" disabled>Lädt …</button><button id="ohne" class="leicht" disabled>Ohne Mikro, mit Pfeifen</button></div>
+  <p class="klein" style="margin:14px 0 0">Am besten mit Kopfhörern und im Dunkeln.</p></main>
+<div id="pausenblatt" class="blatt" hidden><h2>Pause</h2><div class="reihe" style="flex-direction:column;align-items:flex-start;gap:4px"><button id="weiter" class="voll">Weiterspielen</button><button id="utknopf" class="leicht">Untertitel: aus</button><button id="stummtext" class="leicht">Mikro stumm schalten</button><button id="schluss" class="leicht">Beenden und Aufnahmen löschen</button></div></div>
+<div id="abspann" class="blatt" hidden><h2 id="ausgang"></h2><p id="nachwort"></p><div class="reihe"><button id="nochmal" class="voll">Zum Anfang</button><span class="klein">Deine Aufnahmen sind gelöscht, das Mikro ist aus.</span></div></div>
+<div id="dreh"><svg viewBox="0 0 48 48"><rect x="14" y="5" width="20" height="38" rx="4"/></svg><div>Dreh dein Handy ins Querformat.</div></div>
+<script type="module">import('./spiel.js').catch(e=>{console.error(e);document.getElementById('hinweis').textContent='Die 3D-Ansicht konnte nicht starten. Öffne die Seite direkt in Safari oder Chrome.'})</script></html>
