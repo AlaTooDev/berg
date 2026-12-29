@@ -1,6 +1,6 @@
 // Alles Gebaute und Lose: Zelt, Hängematte, Feuer, Hütte, Mast, Denkmal, Handy und kleine Tiere.
 import * as T from './three.js'
-import {szene,hoehe,ORT,Bau,BAUSTOFF,maler} from './welt.js'
+import {szene,hoehe,ORT,Bau,BAUSTOFF,maler,SEE} from './welt.js'
 import {schimmer,lichtfleck} from './figuren.js'
 const pi=Math.PI,V=T.Vector3
 const auf=(g,[x,z],y=0,d=0)=>{g.position.set(x,hoehe(x,z)+y,z);g.rotation.y=d;szene.add(g);return g}
@@ -117,6 +117,10 @@ export const sitze=[ORT.sitz,ORT.ben,ORT.leo].map(o=>{const a=Math.atan2(ORT.feu
 export const rucksack=auf(rucksackBoden(),ORT.rucksack,0,.6)
 {const g=auf(new T.Group(),ORT.holz,0,.5);const b=new Bau();for(let i=0;i<7;i++){const r=i<4?0:i<6?1:2,k=i<4?i-1.5:i<6?i-4.5:0;b.stab([-.34,.08+r*.13,k*.16],[.34,.08+r*.13,k*.16+.02],.07,[0x5a3a22,0x6b4629][i%2],.066,8)}g.add(b.fertig());const h=new Bau().stab([.55,.0,.1],[.55,.36,.1],.19,0x5b412c,.18,11).fertig();g.add(h)}
 
+// Leos Schlafsack: Er verschwindet nachts im Dunkeln und taucht am Morgen an unerwarteter Stelle wieder auf.
+export const schlafsack=(()=>{const b=new Bau();for(let i=0;i<9;i++){const x=-.72+i*.18,r=.2-.055*Math.abs(i-3.5)/5.5;b.stab([x,.0,0],[x+.17,.015*Math.sin(i*2),0],r,i%2?0xe9b824:0xd6a21a,r*.94,10)}b.stab([-.8,0,0],[-.7,0,0],.1,0x2a4f7a,.17,10);b.stab([.86,0,0],[.98,0,0],.13,0x2a4f7a,.06,10)
+  const g=new T.Group(),m=b.fertig();m.scale.set(1,.55,1.15);g.add(m);g.visible=false;szene.add(g);return g})()
+
 /* ---------- Kleine, harmlose Hinweise: Brunnentrog und Salzstein an der Hütte ---------- */
 export const brunnen=(()=>{const g=auf(new T.Group(),ORT.brunnen,0,.6),b=new Bau();b.kiste(0,.22,0,2,.44,.62,0x6d4d30);b.kiste(0,.46,.3,2.06,.07,.09,0x81603e);b.kiste(0,.46,-.3,2.06,.07,.09,0x81603e);b.kiste(1,.46,0,.09,.07,.62,0x81603e);b.kiste(-1,.46,0,.09,.07,.62,0x81603e);b.stab([-.85,0,-.42],[-.85,1.15,-.42],.09,0x6d4d30);b.stab([-.85,.88,-.42],[-.8,.8,-.05],.025,0x8c8f90);g.add(b.fertig());const w=new T.Mesh(new T.PlaneGeometry(1.9,.52),new T.MeshPhongMaterial({color:0x31515c,shininess:140,specular:0xaaccdd}));w.rotation.x=-pi/2;w.position.y=.43;g.add(w)
   const s=new Bau().stab([1.7,0,.4],[1.7,.75,.4],.06,0x6d4d30).kiste(1.7,.86,.4,.24,.24,.24,0xe9e2da).fertig();g.add(s);return g})()
@@ -125,10 +129,10 @@ export const brunnen=(()=>{const g=auf(new T.Group(),ORT.brunnen,0,.6),b=new Bau
 export const huette=(()=>{
   const g=auf(new T.Group(),ORT.huette,-.05,1.05),b=new Bau(),W=4.6,D=3.6,H=2.25
   b.kiste(0,.1,0,W+.3,.5,D+.3,0x8c897f)
-  for(let i=0;i<11;i++){const y=.42+i*.19,f=i%2?0x6b4a30:0x5e4029
+  for(let i=0;i<11;i++){const y=.42+i*.19,f=i%2?0x7a4c2f:0x684023
     b.stab([-W/2-.18,y,-D/2],[W/2+.18,y,-D/2],.1,f);b.stab([-W/2,y,-D/2-.18],[-W/2,y,D/2+.18],.1,f);b.stab([W/2,y,-D/2-.18],[W/2,y,D/2+.18],.1,f)
     const tuer=y<2.05;if(tuer){b.stab([-W/2-.18,y,D/2],[-.62,y,D/2],.1,f);if(y>1&&y<1.7){b.stab([.42,y,D/2],[.75,y,D/2],.1,f);b.stab([1.6,y,D/2],[W/2+.18,y,D/2],.1,f)}else b.stab([.42,y,D/2],[W/2+.18,y,D/2],.1,f)}else b.stab([-W/2-.18,y,D/2],[W/2+.18,y,D/2],.1,f)}
-  for(const s of [-1,1])for(let i=0;i<9;i++){const u=i/9;b.kiste(0,H+1.42-u*1.42-.03,s*(.12+u*2.25),W+1,.05,.36,i%2?0x7b746a:0x6a645b,0,s*.56)}
+  for(const s of [-1,1])for(let i=0;i<9;i++){const u=i/9;b.kiste(0,H+1.42-u*1.42-.03,s*(.12+u*2.25),W+1,.05,.36,i%2?0x6f1f1c:0x5c1917,0,s*.56)}
   for(const s of [-1,1])for(let i=0;i<6;i++)b.kiste(s*W/2,H+.15+i*.2,0,.12,.21,D*(1-i/6.4),0x65462d)
   b.kiste(1.3,H+1.2,-.6,.5,.9,.5,0x86827a)
   for(let i=0;i<5;i++)b.stein(1.05+.13*i,H+1.5,.7-.3*i,.12,0x8f8c80)
@@ -138,9 +142,9 @@ export const huette=(()=>{
   g.add(b.fertig())
   const schwarz=new T.Mesh(new T.BoxGeometry(W-.3,H-.2,D-.3),new T.MeshBasicMaterial({color:0x030303}));schwarz.position.y=1.35;g.add(schwarz)
   const fenster=new T.Mesh(new T.PlaneGeometry(.88,.62),new T.MeshBasicMaterial({color:0x0b0f14}));fenster.position.set(1.17,1.34,D/2+.02);g.add(fenster)
-  const t=new T.Group(),tb=new Bau();for(let i=0;i<5;i++)tb.kiste(.1+i*.2,.82,0,.19,1.68,.06,[0x7d5a3a,0x74522f][i%2]);tb.kiste(.5,.35,.045,.98,.13,.05,0x5b3f28);tb.kiste(.5,1.35,.045,.98,.13,.05,0x5b3f28);tb.kiste(.88,.85,.07,.04,.16,.05,0x2a2a2a);t.add(tb.fertig());t.position.set(-.6,.33,D/2+.02);g.add(t)
+  const t=new T.Group(),tb=new Bau();for(let i=0;i<5;i++)tb.kiste(.1+i*.2,.82,0,.19,1.68,.06,[0x1b666c,0x175960][i%2]);tb.kiste(.5,.35,.045,.98,.13,.05,0x5b3f28);tb.kiste(.5,1.35,.045,.98,.13,.05,0x5b3f28);tb.kiste(.88,.85,.07,.04,.16,.05,0x2a2a2a);t.add(tb.fertig());t.position.set(-.6,.33,D/2+.02);g.add(t)
   const licht=new T.PointLight(0xffa048,0,7,1.5);licht.position.set(1.2,1.3,D/2+.7);g.add(licht);const s=schimmer(0xffa048,2,g,1.17,1.34,D/2+.15);s.material.opacity=0
-  return {g,tuer:t,leuchte(v){licht.intensity=v*3;s.material.opacity=v*.5;fenster.material.color.setRGB(.04+v*1.2,.05+.6*v,.07+.2*v)},tuerort:()=>g.localToWorld(new V(-.1,1.1,D/2+.05))}
+  return {g,tuer:t,innen(v){schwarz.visible=!v;s.visible=!v;licht.position.set(...(v?[.95,1.75,.35]:[1.2,1.3,D/2+.7]));if(!v)licht.intensity=0},boden:()=>g.position.y+.35,ort:(x,z,y=1.1)=>g.localToWorld(new V(x,y,z)),leuchte(v){licht.intensity=v*3;s.material.opacity=v*.5;fenster.material.color.setRGB(.04+v*1.2,.05+.6*v,.07+.2*v)},tuerort:()=>g.localToWorld(new V(-.1,1.1,D/2+.05))}
 })()
 
 /* ---------- Sendemast und Denkmal ---------- */
@@ -171,7 +175,30 @@ export const luft=(()=>{
   const voegel=Array.from({length:5},(_,i)=>{const o=new T.Group(),s=new T.MeshBasicMaterial({color:0x1d2326,side:T.DoubleSide}),a=new T.Mesh(vg,s),b=new T.Mesh(vg,s);b.scale.x=-1;o.add(a,b);szene.add(o);return {o,a,b,i}})
   // Mücken tanzen im Gegenlicht über dem Gras.
   const M=70,mp=new Float32Array(M*3),mg=new T.BufferGeometry();mg.setAttribute('position',new T.BufferAttribute(mp,3));const muecken=new T.Points(mg,new T.PointsMaterial({size:.022,color:0xfff1c4,transparent:true,opacity:.8,map:lichtfleck(),depthWrite:false}));muecken.frustumCulled=false;szene.add(muecken)
-  return {ziel:null,bild(t,dt,tag,kam){
+  // Pollen, Samen und feiner Staub funkeln rund um dich. Sie wandern mit, ohne dass man eine Grenze sieht.
+  const PN=320,pp=new Float32Array(PN*4);for(let i=0;i<PN*4;i++)pp[i]=(Math.sin(i*127.1)*43758.5453%1+1)%1
+  const pg=new T.BufferGeometry();pg.setAttribute('position',new T.BufferAttribute(new Float32Array(PN*3),3));pg.setAttribute('los',new T.BufferAttribute(pp,4))
+  const pollen=new T.Points(pg,new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,uniforms:{zeit:{value:0},auge:{value:new V},boden:{value:0},farbe:{value:new T.Color(1,.8,.5)},kraft:{value:1},gr:{value:1}},
+    vertexShader:'attribute vec4 los;uniform float zeit,boden,kraft,gr;uniform vec3 auge;varying float a;void main(){vec3 k=vec3(22.,5.,22.),p=los.xyz*k+vec3(zeit*(.25+.3*los.w)+.6*sin(zeit*.5+los.y*30.),.5*sin(zeit*.6+los.x*40.),zeit*.16+.5*cos(zeit*.4+los.z*25.));vec3 q=vec3(auge.x,boden+2.6,auge.z);p=q+mod(p-q+k*.5,k)-k*.5;vec4 v=viewMatrix*vec4(p,1.);float d=-v.z,r=distance(p.xz,auge.xz);a=kraft*pow(max(0.,sin(zeit*(1.+los.w*1.6)+los.w*60.)),3.)*(1.-smoothstep(7.5,10.8,r))*smoothstep(.4,1.4,d);gl_PointSize=gr*(.6+los.w)*min(5.,7./max(d,.5));gl_Position=projectionMatrix*v;}',
+    fragmentShader:'varying float a;uniform vec3 farbe;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(farbe*a*smoothstep(.5,.05,r)*2.2,1.);}'}));pollen.frustumCulled=false;szene.add(pollen)
+  // Kleintiere mit schlagenden Flügeln: Bienen über den Blumen, Libellen am See, Motten am Feuer, Heuschrecken vor deinen Füßen.
+  const fluegel=(l,b)=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute([0,0,0,l,0,-b,l*1.05,0,b*.3,0,0,0,l*1.05,0,b*.3,l*.5,0,b],3));g.computeVertexNormals();return g}
+  const tier=(leib,laenge,dick,fl,fb,farbe,deck=.5,doppelt=false)=>{const o=new T.Group(),k=new T.Mesh(new T.SphereGeometry(1,7,5),matt(leib));k.scale.set(dick,dick,laenge);o.add(k);const m=new T.MeshBasicMaterial({color:farbe,transparent:true,opacity:deck,side:T.DoubleSide,depthWrite:false}),g=fluegel(fl,fb),w=[];for(const z of doppelt?[-.012,.02]:[0])for(const s of [-1,1]){const q=new T.Mesh(g,m);q.position.z=z;q.scale.x=s;q.userData=s;o.add(q);w.push(q)}o.visible=false;szene.add(o);return {o,w,m,x:0,y:0,z:0,s:0}}
+  const flieg=(q,x,y,z,t,takt,hub)=>{const a=x-q.x,b=z-q.z;if(a*a+b*b>1e-7)q.o.rotation.y=Math.atan2(a,b);q.x=x;q.y=y;q.z=z;q.o.position.set(x,y,z);for(const f of q.w)f.rotation.z=f.userData*Math.sin(t*takt)*hub}
+  const bienen=Array.from({length:9},(_,i)=>Object.assign(tier(0xd99a1e,.013,.008,.022,.009,0xf4f2e6),{ort:[[2,5],[-4,4],[6,1],[-7,-1],[4,8],[-1,7],[8,4],[-9,4],[0,-6]][i]}))
+  const libellen=[0x2aa8c4,0x3ac47a,0x3f7fe0].map((f,i)=>Object.assign(tier(f,.05,.006,.075,.012,0xd8f4ff,.45,true),{i}))
+  const motten=Array.from({length:11},()=>tier(0xb8a888,.009,.004,.017,.011,0xd8b98a,.8))
+  const hopser=Array.from({length:5},()=>Object.assign(tier(0x6f8a2e,.022,.007,.03,.007,0xc8d08a,.5),{t:9,von:[0,0],nach:[0,0]}));let hopAb=0,summAb=6
+  return {ziel:null,ton:null,hier:null,feuer:0,bild(t,dt,tag,kam){
+    const pu=pollen.material.uniforms;pu.zeit.value=t;pu.auge.value.copy(kam.isCamera?kam.position:kam);pu.boden.value=hoehe(pu.auge.value.x,pu.auge.value.z);pu.gr.value=innerHeight/400*Math.min(2,devicePixelRatio);pu.kraft.value=tag>.05?.35+.65*Math.min(1,tag+.3):.1;pu.farbe.value.setRGB(...(tag>.05?[1,.74,.4]:[.3,.42,.75]))
+    const ax=pu.auge.value.x,az=pu.auge.value.z,hell=tag>.6
+    bienen.forEach((q,i)=>{q.o.visible=hell;if(!hell)return;const s=Math.floor(t*.23+i*.37),u=(t*.23+i*.37)%1,h=(n)=>((Math.sin((s+n)*91.7+i*13)*4375.5)%1+1)%1,k=Math.min(1,u*2.4),g=k*k*(3-2*k),P=n=>[q.ort[0]+(h(n)-.5)*4.5,q.ort[1]+(h(n+50)-.5)*4.5],A=P(0),B=P(1),x=A[0]+(B[0]-A[0])*g+.05*Math.sin(t*5+i),z=A[1]+(B[1]-A[1])*g+.05*Math.cos(t*6+i);flieg(q,x,hoehe(x,z)+.4+.35*Math.sin(g*pi)+.03*Math.sin(t*7+i),z,t,150,1)})
+    libellen.forEach((q,i)=>{q.o.visible=tag>.3;const u=t*.32+i*2.1,s=Math.floor(u),k=Math.min(1,(u-s)*3.2),g=k*k*(3-2*k),w=n=>((Math.sin(n*57.3+i*9)*917.7)%1+1)%1,P=n=>{const a=w(n)*6.28,r=3+w(n+9)*4.5;return [SEE.x+Math.cos(a)*r,SEE.z+Math.sin(a)*r]},A=P(s),B=P(s+1),x=A[0]+(B[0]-A[0])*g,z=A[1]+(B[1]-A[1])*g;flieg(q,x,.35+.35*w(s+3)*(1-g)+.35*w(s+4)*g+.02*Math.sin(t*9),z,t,120,.5)})
+    const glut=this.feuer>.15&&tag<.6;motten.forEach((q,i)=>{q.o.visible=glut;if(!glut)return;const w=t*(1.3+i%4*.35)+i*2.4,r=.6+.35*Math.sin(w*.71+i)+.2*Math.sin(w*2.9),x=ORT.feuer[0]+Math.cos(w)*r,z=ORT.feuer[1]+Math.sin(w)*r;flieg(q,x,hoehe(x,z)+1.15+.5*Math.sin(w*1.3+i)+.12*Math.sin(w*5),z,t,38,1)})
+    const weg=this.hier?Math.hypot(ax-this.hier[0],az-this.hier[1]):0;this.hier=[ax,az]
+    if(hell&&weg>.012&&weg<1&&t>hopAb){hopAb=t+1.4+Math.random()*2.6;const q=hopser.find(q=>q.t>1);if(q){const a=Math.random()*6.28,r=.9+Math.random()*1.4,b=a+(Math.random()-.5);q.von=[ax+Math.cos(a)*r,az+Math.sin(a)*r];q.nach=[q.von[0]+Math.cos(b)*1.5,q.von[1]+Math.sin(b)*1.5];q.t=0}}
+    for(const q of hopser){q.t+=dt*1.9;const u=Math.min(1,q.t);q.o.visible=hell&&q.t<1;if(q.o.visible){const x=q.von[0]+(q.nach[0]-q.von[0])*u,z=q.von[1]+(q.nach[1]-q.von[1])*u;flieg(q,x,hoehe(x,z)+.15+2.6*u*(1-u),z,t,90,.9)}}
+    if(hell&&t>summAb){summAb=t+9+Math.random()*12;const a=Math.random()*6.28;this.ton?.(Math.random()<.72?'biene':'fliege',ax+Math.cos(a)*1.3,az+Math.sin(a)*1.3)}
     m.visible=tag<.6&&!!this.ziel;if(this.ziel){const [x,z]=this.ziel;if(mitte.distanceToSquared({x,y:0,z})>900)mitte.set(x,0,z);mitte.x+=(x-mitte.x)*Math.min(1,dt*1.1);mitte.z+=(z-mitte.z)*Math.min(1,dt*1.1)}
     if(m.visible)for(let i=0;i<N;i++){const a=i*2.4+t*(.13+.02*(i%5)),r=.3+1.9*((i*37%17)/17),x=mitte.x+Math.cos(a)*r+.3*Math.sin(t*.7+i),z=mitte.z+Math.sin(a)*r+.3*Math.cos(t*.6+i*2);p[i*3]=x;p[i*3+2]=z;p[i*3+1]=hoehe(x,z)+.35+.9*((i*53%19)/19)+.18*Math.sin(t*.9+i);const h=Math.max(0,Math.sin(t*1.4+i*1.9))**2*(1-tag);c[i*3]=.75*h;c[i*3+1]=1*h;c[i*3+2]=.28*h}
     g.attributes.position.needsUpdate=g.attributes.color.needsUpdate=true
@@ -183,4 +210,4 @@ export const luft=(()=>{
 // Sichtbarer Lichtkegel für Lampen, die nicht deine sind.
 export function lichtkegel(laenge=16,r=3.2){const g=new T.ConeGeometry(r,laenge,28,1,true);g.translate(0,-laenge/2,0);g.rotateX(-pi/2)
   const m=new T.Mesh(g,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.AdditiveBlending,uniforms:{kraft:{value:1}},vertexShader:'varying float l;varying vec3 n,v;void main(){l=position.z/'+laenge.toFixed(1)+';vec4 q=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-q.xyz);gl_Position=projectionMatrix*q;}',
-    fragmentShader:'varying float l;varying vec3 n,v;uniform float kraft;void main(){float a=pow(abs(dot(n,v)),1.6)*pow(1.-l,1.7)*.34*kraft;gl_FragColor=vec4(vec3(1.,.9,.7)*a,a);}'}));m.frustumCulled=false;return m}
+    fragmentShader:'varying float l;varying vec3 n,v;uniform float kraft;void main(){float a=pow(clamp(abs(dot(n,v)),0.,1.),1.6)*pow(clamp(1.-l,0.,1.),1.7)*.34*kraft;gl_FragColor=vec4(vec3(1.,.9,.7)*a,a);}'}));m.frustumCulled=false;return m}

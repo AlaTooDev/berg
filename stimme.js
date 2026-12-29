@@ -1,8 +1,9 @@
 // Das Mikro misst nur Lautstärke und Zeit. Kurze Ausschnitte bleiben im Arbeitsspeicher und werden am Ende überschrieben.
 export const MASS={ruf:.02,schrei:.11,fluester:.0055}
 export class Stimme{
-  constructor(ctx,{laut,fertig}){Object.assign(this,{ctx,laut,fertig});this.an=false;this.stumm=false;this.pegel=0;this.block=[];this.start=null;this.fach='frei';this.sperre=0;this.rausch=.002;this.aktiv=0;this.spitze=0;this.lauf=0;this.fragt=false}
-  grenze(){return {f:Math.max(MASS.fluester,this.rausch*2.6),r:Math.max(MASS.ruf,this.rausch*5),s:Math.max(MASS.schrei,this.rausch*11)}}
+  constructor(ctx,{laut,fertig,eigen=()=>0}){Object.assign(this,{ctx,laut,fertig,eigen});this.selbst=0;this.leck=.06;this.an=false;this.stumm=false;this.pegel=0;this.block=[];this.start=null;this.fach='frei';this.sperre=0;this.rausch=.002;this.aktiv=0;this.spitze=0;this.lauf=0;this.fragt=false}
+  // leck: Wie viel vom Spielton im Mikro ankommt. Mit Kopfhörern fast nichts, mit Lautsprecher viel.
+  grenze(){const e=this.selbst*this.leck;return {f:Math.max(MASS.fluester,this.rausch*2.6,e*1.7),r:Math.max(MASS.ruf,this.rausch*5,e*2.6),s:Math.max(MASS.schrei,this.rausch*11,e*4)}}
   get spricht(){return this.start!==null}
   verwerfe(){for(const b of this.block)b.samples.fill(0);this.block=[];this.start=null;this.aktiv=0;this.spitze=0}
   // Während Stimmen aus dem Spiel kommen, hört das Mikro nicht zu. So nimmt es sich nie selbst auf.
@@ -17,7 +18,10 @@ export class Stimme{
   hoere({data}){
     if(!this.an||this.stumm){data.samples.fill(0);this.pegel=0;return}
     const {samples,time}=data,dt=samples.length/this.ctx.sampleRate;let e=0;for(const v of samples)e+=v*v
-    const rms=Math.sqrt(e/samples.length);if(time<this.sperre&&this.start===null){samples.fill(0);this.pegel*=.8;return}
+    const rms=Math.sqrt(e/samples.length);this.selbst=this.eigen();if(time<this.sperre&&this.start===null){
+      // Während Ben und Leo reden, bist du meist still. Dabei misst das Spiel, wie stark es sich selbst hört.
+      if(this.selbst>.012)this.leck+=(Math.min(.5,rms/this.selbst)-this.leck)*.03
+      samples.fill(0);this.pegel*=.8;return}
     this.pegel+=(rms-this.pegel)*(rms>this.pegel?.6:.2);const G=this.grenze()
     this.block.push(data)
     if(this.start===null){
@@ -34,9 +38,10 @@ export class Stimme{
   }
   stufe(time){const G=this.grenze(),a=this.spitze>G.s?'schrei':this.spitze>G.r?'ruf':time-this.start>.3?'fluestern':'',r={'':0,fluestern:1,ruf:2,schrei:3};if(r[a]>r[this.art]){this.art=a;this.laut(a)}}
   async oeffne(){
-    this.schliesse();const n=++this.lauf
+    this.schliesse();try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch{}const n=++this.lauf
     try{
-      const st=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}})
+      const st=await navigator.mediaDevices.getUserMedia({audio:{// Echo-Unterdrückung würde Handys in den Telefonmodus schalten: leise, dumpf und abgehackt. Das Spiel hört sich stattdessen selbst ab.
+        echoCancellation:false,noiseSuppression:false,autoGainControl:false}})
       if(n!==this.lauf){st.getTracks().forEach(t=>t.stop());return false}
       this.spur=st.getAudioTracks()[0]
       if(!this.geladen){await this.ctx.audioWorklet.addModule('./mic.js');this.geladen=true}
@@ -45,5 +50,5 @@ export class Stimme{
       this.knoten.port.onmessage=e=>this.hoere(e);this.spur.onended=()=>this.schliesse();this.an=true;return true
     }catch{if(n===this.lauf)this.schliesse();return false}
   }
-  schliesse(){this.lauf++;this.an=false;if(this.knoten){this.knoten.port.onmessage=null;this.knoten.disconnect();this.knoten=null}this.quelle?.disconnect();this.quelle=null;if(this.spur){this.spur.onended=null;this.spur.stop();this.spur=null}this.verwerfe();this.pegel=0}
+  schliesse(){try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}this.lauf++;this.an=false;if(this.knoten){this.knoten.port.onmessage=null;this.knoten.disconnect();this.knoten=null}this.quelle?.disconnect();this.quelle=null;if(this.spur){this.spur.onended=null;this.spur.stop();this.spur=null}this.verwerfe();this.pegel=0}
 }

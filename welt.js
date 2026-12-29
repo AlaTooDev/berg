@@ -1,6 +1,9 @@
 // Die Bergwelt: Gelände, Himmel, Gras, Wald, Lager, Hütte, Mast und Denkmal.
 import * as T from './three.js'
 import {schimmer,lichtfleck} from './figuren.js'
+import {wolken} from './wolken.js'
+import {filmlook} from './look.js'
+import {waldstoffe,nadelbaum,laubbaum,strauch,wehen} from './wald.js'
 const pi=Math.PI,V=T.Vector3,C=T.Color
 export const szene=new T.Scene(),kamera=new T.PerspectiveCamera(60,1,.05,600)
 kamera.rotation.order='YXZ';szene.add(kamera)
@@ -10,6 +13,8 @@ const wuerfel=()=>(saat=saat*16807%2147483647)/2147483647
 const stufe=(a,b,v)=>{v=Math.max(0,Math.min(1,(v-a)/(b-a)));return v*v*(3-2*v)}
 const strecke=(x,z,a,b)=>{const u=b[0]-a[0],v=b[1]-a[1],w=Math.max(0,Math.min(1,((x-a[0])*u+(z-a[1])*v)/(u*u+v*v)));return Math.hypot(x-a[0]-u*w,z-a[1]-v*w)}
 
+// Der kleine Bergsee und sein Abfluss ins Tal.
+export const SEE={x:25,z:9,r:6.4},bach=[[26.5,14],[27.5,19],[26,24],[29,31],[27,42],[33,58],[31,80]]
 // Alle wichtigen Orte an einer Stelle. x zeigt nach Osten, z nach Süden.
 export const ORT={
   zelt:[-3.2,-2.6],zeltDreh:pi/4,feuer:[1.2,1.4],sitz:[-.62,.32],ben:[3.15,1.75],leo:[1.15,3.45],
@@ -23,25 +28,29 @@ const wege=[huettenweg,gratweg]
 // Flachgelegene Mulden im Gras. Tagsüber wirken sie zufällig, am Ende erklären sie alles.
 export const mulden=[[-7.2,2.4,.3],[-5.4,6.6,1.2],[4.6,6.8,2.2],[7.7,2.6,.7],[-7.8,-6.2,2.8],[2.4,-8.6,.2],[-1.6,8.9,1.8],[10.9,-6.6,2.5],[-10.6,-1.4,1.1],[5.3,10.4,.5]]
 
+const SEEHOEHE=-.35,ufer=(x,z)=>{const a=x-SEE.x,b=(z-SEE.z)*1.18,w=Math.atan2(b,a);return Math.hypot(a,b)+.5*Math.sin(w*3+1)+.3*Math.sin(w*5)-SEE.r}
+const bachweit=(x,z)=>{let b=9;if(z>12&&x>18&&x<42)for(let i=1;i<bach.length;i++)b=Math.min(b,strecke(x,z,bach[i-1],bach[i]));return b}
 export function hoehe(x,z){
   const r=Math.hypot(x,z),frei=stufe(8,24,r)
   let h=.05*Math.sin(x*.9)*Math.cos(z*.8)+frei*(.75*Math.sin(x*.13+.6)*Math.cos(z*.11)+.4*Math.sin(x*.27-z*.19))
+  const weit=stufe(20,38,r);h+=weit*(1.5*Math.sin(x*.061+1.1)*Math.sin(z*.073+.4)+.55*Math.sin(x*.17+z*.06)*Math.sin(z*.15-x*.05))
   h+=9.5*stufe(-13,-62,z)-13*stufe(-72,-125,z)   // Aufstieg zum Grat
   h-=26*stufe(24,125,z)                          // Hang ins Tal
   h+=1.6*stufe(-14,-40,x)-9*stufe(60,125,Math.abs(x))
+  if(x>10&&z>-6&&x<40){const u=ufer(x,z);if(u<7){h+=(SEEHOEHE+.32-h)*stufe(7,.4,u);h-=1.3*stufe(.6,-2.6,u)}h-=.42*stufe(1.7,.35,bachweit(x,z))}
   return h
 }
 
 /* ---------- Maler, Licht und Stimmungen ---------- */
-export const maler=new T.WebGLRenderer({canvas:document.getElementById('welt'),antialias:true,powerPreference:'high-performance'})
+export const maler=new T.WebGLRenderer({canvas:document.getElementById('welt'),antialias:false,powerPreference:'high-performance'})
 maler.shadowMap.enabled=true;maler.shadowMap.type=T.PCFShadowMap;maler.shadowMap.autoUpdate=false
-maler.toneMapping=T.ACESFilmicToneMapping
-let guete=1
+maler.toneMapping=T.ACESFilmicToneMapping;maler.info.autoReset=false
+let guete=1,film=null
 export function groesse(){
   const b=innerWidth,h=innerHeight
   kamera.aspect=b/h;kamera.fov=b>h?T.MathUtils.clamp(2*Math.atan(Math.tan(46*pi/180)/kamera.aspect)*180/pi,46,64):72
   kamera.updateProjectionMatrix()
-  maler.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(1700000/(b*h)))*guete);maler.setSize(b,h,false)
+  maler.setPixelRatio(Math.min(2,devicePixelRatio,Math.sqrt(1700000/(b*h)))*guete);maler.setSize(b,h,false);film?.groesse()
 }
 addEventListener('resize',groesse)
 export function setzeGuete(g){guete=g;groesse();halme.forEach(m=>m.geometry.instanceCount=Math.floor(m.geometry.attributes.ort.count*g**1.5))}
@@ -57,11 +66,11 @@ szene.fog=new T.FogExp2(0xffffff,.01)
 // Jede Tageszeit ist ein vollständiger Satz Lichtwerte. Dazwischen wird gemischt.
 const S=(o)=>{for(const k of ['sf','hf','bf','nf','zenit','rand'])o[k]=new C(o[k]);o.sr=new V(...o.sr).normalize();return o}
 export const STIMMUNG={
-  nachmittag:S({sr:[.5,.66,.52],sf:0xffe7b8,s:5.2,hf:0x9cc8ee,bf:0x7d8a44,h:2.5,nf:0xb9d2d6,n:.0072,zenit:0x2f7fc4,rand:0xcfe4e6,sterne:0,mond:0,wolken:.85,glut:1.1}),
-  abend:S({sr:[-.72,.13,.56],sf:0xff8a45,s:3.6,hf:0x7f7bb5,bf:0x57412f,h:1.55,nf:0xb98a86,n:.0105,zenit:0x2c3a72,rand:0xf0a06a,sterne:.15,mond:0,wolken:.9,glut:1.9}),
-  nacht:S({sr:[.36,.56,-.62],sf:0x9dbdf0,s:2.3,hf:0x5c7cb0,bf:0x22323c,h:1.15,nf:0x2c4864,n:.027,zenit:0x050d1c,rand:0x34567a,sterne:1,mond:1,wolken:.35,glut:.4}),
-  dunst:S({sr:[.36,.56,-.62],sf:0x9dbdf0,s:1.7,hf:0x5c7cb0,bf:0x22323c,h:1.2,nf:0x3a566e,n:.05,zenit:0x0a1626,rand:0x31495f,sterne:.3,mond:.5,wolken:.6,glut:.3}),
-  morgen:S({sr:[.62,.2,.55],sf:0xffc27c,s:4.6,hf:0xa9bfdf,bf:0x7c7a4a,h:2.1,nf:0xf0d3b2,n:.0115,zenit:0x4c86c0,rand:0xffd9a6,sterne:0,mond:0,wolken:.7,glut:2})
+  nachmittag:S({sr:[.5,.62,.52],sf:0xffe2ab,s:5.4,hf:0x8fc0f0,bf:0x5f7a34,h:2,nf:0xa9cbe4,n:.0068,zenit:0x1a5cb8,rand:0xa9d0ee,sterne:0,mond:0,wolken:1,glut:.9}),
+  abend:S({sr:[-.72,.13,.56],sf:0xff8e52,s:3.1,hf:0x6a80c0,bf:0x33282c,h:1.5,nf:0x96606a,n:.009,zenit:0x1d2a5c,rand:0xe88a5c,sterne:.12,mond:0,wolken:1,glut:1.2}),
+  nacht:S({sr:[.36,.56,-.62],sf:0x92b2f2,s:2.7,hf:0x4f72bc,bf:0x1a2a4a,h:2,nf:0x1a3668,n:.023,zenit:0x030a24,rand:0x1b4080,sterne:1,mond:1,wolken:.42,glut:.35}),
+  dunst:S({sr:[.36,.56,-.62],sf:0x8fb2ee,s:1.6,hf:0x4a6cb0,bf:0x16233a,h:1.2,nf:0x264470,n:.05,zenit:0x061026,rand:0x25457a,sterne:.3,mond:.5,wolken:.5,glut:.3}),
+  morgen:S({sr:[.62,.2,.55],sf:0xffb878,s:4.7,hf:0xb0b4d6,bf:0x6a6638,h:1.7,nf:0xf0c096,n:.0115,zenit:0x5f8cc4,rand:0xffc795,sterne:0,mond:0,wolken:1,glut:1.9})
 }
 export const jetzt=S({...STIMMUNG.nachmittag,sr:[1,1,1]})
 for(const k of ['sf','hf','bf','nf','zenit','rand'])jetzt[k]=STIMMUNG.nachmittag[k].clone()
@@ -87,15 +96,13 @@ const himmel=new T.Mesh(new T.SphereGeometry(500,40,24),new T.ShaderMaterial({si
       float w=fb(d.xz*3.+vec2(d.y*4.,1.));c+=sterne*.05*smoothstep(.45,.75,w)*smoothstep(.2,.6,h)*vec3(.7,.8,1.);}
     if(mond>.5){c=mix(c,vec3(.95,.95,.88)*(.82+.25*fb(d.xy*26.)),(1.-smoothstep(.034,.037,m)));}
     else c=mix(c,sf*2.4,(1.-smoothstep(.03,.045,m))*(1.-mond));
-    vec2 u=d.xz/(h+.16);float w=fb(u*1.15+vec2(zeit*.006,0.)),w2=fb(u*1.15+sonne.xz*.12+vec2(zeit*.006,0.));
-    float dichte=smoothstep(.47,.72,w)*smoothstep(.02,.2,h)*wolken;
-    vec3 wf=mix(rand*.85,rand*.55+sf*.62,clamp(.5+(w-w2)*4.5,0.,1.));
-    c=mix(c,wf,dichte*.86);
+    if(wolken>.01&&h>.12){vec2 u=d.xz/(h+.3);u=vec2(u.x*.8+u.y*.6,u.y*.8-u.x*.6);float w=fb(vec2(u.x*1.1,u.y*4.6+fb(u*1.7)*1.6)+vec2(zeit*.004,0.));
+      c=mix(c,rand*.6+sf*.4,smoothstep(.5,.85,w)*smoothstep(.12,.4,h)*.3*wolken*(1.-mond*.8));}
     gl_FragColor=vec4(c*hell,1.);
     #include <tonemapping_fragment>
     #include <colorspace_fragment>
   }`}))
-himmel.frustumCulled=false;himmel.renderOrder=-10;szene.add(himmel)
+himmel.frustumCulled=false;himmel.renderOrder=-10;szene.add(himmel);himmel.add(wolken(himmel.material.uniforms,wuerfel))
 
 /* ---------- Sammler: viele kleine Bauteile in einem Zeichenaufruf ---------- */
 export class Bau{
@@ -117,11 +124,12 @@ export const BAUSTOFF=new T.MeshLambertMaterial({vertexColors:true})
 
 /* ---------- Karte: Höhe, Graslänge, Trockenheit und fester Schatten ---------- */
 const KG=512,KW=170,karte=new Uint16Array(KG*KG*4),halb=T.DataUtils.toHalfFloat
+export const FELSEN=[[-17,14,1.5],[17.5,-20,1.9],[-9,-27,1.4],[33,-3,2.2],[-38,2,1.8],[13,-38,1.6],[-24,-36,2.3],[19,22,1.3],[42,-30,2.6]]
 const baeume=[]
 function platzFrei(x,z){
   if(Math.hypot(x,z)<17)return false
   for(const w of [...wege,wanderweg])for(let i=1;i<w.length;i++)if(strecke(x,z,w[i-1],w[i])<4.6)return false
-  for(const [o,r] of [[ORT.huette,8.5],[ORT.mast,9],[ORT.denkmal,10],[ORT.augen,8],[ORT.schuetz,6],[ORT.brunnen,4]])if(Math.hypot(x-o[0],z-o[1])<r)return false
+  for(const [o,r] of [[ORT.huette,8.5],[ORT.mast,9],[ORT.denkmal,10],[ORT.augen,8],[ORT.schuetz,6],[ORT.brunnen,4],[[SEE.x,SEE.z],9.5],[[27,20],4],[[27,27],4],...FELSEN.map(f=>[f,f[2]+2])])if(Math.hypot(x-o[0],z-o[1])<r)return false
   // Blickachse vom Lager zum Mast bleibt offen.
   if(strecke(x,z,[0,-10],ORT.mast)<7)return false
   return !(z>18&&Math.abs(x)<26)
@@ -133,7 +141,13 @@ for(let i=0;i<1500&&baeume.length<250;i++){
   if(baeume.some(b=>Math.hypot(b[0]-x,b[1]-z)<2.1))continue
   baeume.push([x,z,(4.5+wuerfel()**1.5*8.5)*(1-.5*stufe(-30,-66,z)),wuerfel()*6.28])
 }
-export const staemme=baeume.map(b=>[b[0],b[1],.35])
+// Jeder Baum bekommt eine Art: Fichte, breite Fichte, Jungbaum, Lärche, toter Baum oder Bergahorn. Nachbarn ähneln sich, Ausreißer gibt es überall.
+for(const b of baeume){const g=.5+.5*Math.sin(b[0]*.09+1.7)*Math.sin(b[1]*.11+.6),w=wuerfel(),grat=b[1]<-40;b[4]=w<.07?'tot':grat?(w<.55?'jung':'fichte'):g>.68&&w<.75?'ahorn':g<.3&&w<.6?'laerche':w<.2?'jung':w<.55?'breit':'fichte'
+  if(b[4]==='jung')b[2]=1.3+wuerfel()*2.3;if(b[4]==='ahorn')b[2]=Math.min(9.5,b[2]*.95+1.5);if(b[4]==='tot')b[2]*=.8}
+// Vor dem Denkmal bleibt es frei, dort steht ihr nachts Rücken an Rücken.
+for(let i=baeume.length-1;i>=0;i--)if(Math.hypot(baeume[i][0]-35,baeume[i][1]+38)<11)baeume.splice(i,1)
+export const staemme=baeume.map(b=>[b[0],b[1],b[4]==='jung'?.12:.35])
+for(const [x,z,s] of FELSEN)staemme.push([x,z,s*.85])
 staemme.push([...ORT.matteA,.3],[...ORT.matteB,.3])
 const rausch=(x,z)=>.5+.25*Math.sin(x*.7+1.3*Math.sin(z*.4))+.25*Math.sin(z*.9+Math.sin(x*.5)*1.7)
 {
@@ -147,7 +161,7 @@ const rausch=(x,z)=>.5+.25*Math.sin(x*.7+1.3*Math.sin(z*.4))+.25*Math.sin(z*.9+M
     if(Math.hypot(x,z)<12){for(const [a,b,g] of mulden){const p=x-a,q=z-b,cu=Math.cos(g),su=Math.sin(g),e=Math.hypot((p*cu+q*su)/1.25,(q*cu-p*su)/.8);l*=.24+.76*stufe(.75,1.15,e);t+=.35*(1-stufe(.7,1.1,e))}}
     for(const p of wege)for(let k=1;k<p.length;k++){const d=strecke(x,z,p[k-1],p[k])+.25*Math.sin(x*1.1+z*.8);l*=.2+.8*stufe(.35,1.25,d);t+=.55*(1-stufe(.2,1.1,d))}
     if(Math.hypot(x-ORT.huette[0],z-ORT.huette[1])<4.2)l=0
-    l*=1-.45*stufe(-34,-64,z)
+    l*=1-.45*stufe(-34,-64,z);const nass=Math.min(ufer(x,z)-.1,bachweit(x,z)-.55);l*=stufe(0,.9,nass);if(nass<2.4)l*=1+.5*stufe(2.4,.9,nass)
     for(const o of [ORT.mast,ORT.denkmal])l*=stufe(2.2,5,Math.hypot(x-o[0],z-o[1]))
     karte.set([halb(hoehe(x,z)),halb(Math.max(0,l)),halb(Math.min(1.3,t)),halb(s)],(j*KG+i)*4)
   }
@@ -166,14 +180,14 @@ export function graslaenge(x,z){const i=Math.floor((x/KW+.5)*KG),j=Math.floor((z
 
 /* ---------- Boden ---------- */
 {
-  const n=190,g=new T.PlaneGeometry(260,260,n,n);g.rotateX(-pi/2)
-  const p=g.attributes.position,f=new Float32Array(p.count*3),gras=new C(0x5d7a2c),erde=new C(0x7a6440),trocken=new C(0x93923f),fels=new C(0x8f8c80),c=new C
+  const n=220,g=new T.PlaneGeometry(260,260,n,n);g.rotateX(-pi/2)
+  const p=g.attributes.position,f=new Float32Array(p.count*3),gras=new C(0x5d7a2c),erde=new C(0x8a5c3c),moos=new C(0x2f5a2c),trocken=new C(0x93923f),fels=new C(0x8f8c80),c=new C
   // In der Mitte engere Maschen: Punkte zum Lager hin zusammenziehen.
   for(let i=0;i<p.count;i++){
     let x=p.getX(i)/130,z=p.getZ(i)/130;x=Math.sign(x)*Math.abs(x)**1.7*130;z=Math.sign(z)*Math.abs(z)**1.7*130
     p.setXYZ(i,x,hoehe(x,z)-.015,z)
     const l=graslaenge(x,z),r=rausch(x*.23+3,z*.21)
-    c.copy(gras).lerp(trocken,r*.45).lerp(erde,Math.max(0,.5-l)*1.35).lerp(fels,stufe(-46,-70,z)*.35*rausch(x,z)).multiplyScalar(.72+.3*rausch(x*2,z*2))
+    c.copy(gras).lerp(moos,stufe(.45,.8,rausch(x*.09+5,z*.1+2))*.7).lerp(trocken,r*.4).lerp(erde,Math.max(0,.5-l)*1.35).lerp(fels,stufe(-46,-70,z)*.35*rausch(x,z)).multiplyScalar(.72+.3*rausch(x*2,z*2))
     c.toArray(f,i*3)
   }
   g.setAttribute('color',new T.BufferAttribute(f,3));g.computeVertexNormals()
@@ -215,6 +229,8 @@ function wiese(form,anzahl,kachel,{hoch=.5,breit=1,streu=.5,luecke=0,farben=null
       p.y=h*platt*(1.-.18*dot(biege,biege)*y);p.xz+=biege*q*hoch*len;
       vec3 W=vec3(w.x+p.x,k.r+p.y-.02,w.y+p.z);
       vec3 grund=mix(vec3(.105,.2,.028),vec3(.3,.29,.075),clamp(k.b*.75+.18*sin(ort.z*5.),0.,1.));
+      // Flecken aus sattem, feuchtem Grün wechseln mit hellen Kuppen.
+      float fl=.5+.5*sin(w.x*.063+3.+1.3*sin(w.y*.05))*sin(w.y*.07+1.+sin(w.x*.04));grund=mix(grund,vec3(.045,.17,.045),smoothstep(.5,.9,fl)*.75);
       vec3 a=ton.r+ton.g+ton.b>2.99?grund*color*(.42+.85*y)*(.8+.35*fract(ort.z*7.3)):mix(grund*.8,ton,color.r)*mix(1.,.75+.3*y,color.r);
       float schat=mix(1.,k.a,schatten);
       // Gegen die Sonne leuchten die Halme durch.
@@ -243,59 +259,74 @@ export const halme=[wiese(halm(4,.0125),30000,19,{hoch:.36,streu:.55}),wiese(bue
  wiese(formAus(p,c),1300,26,{hoch:.42,streu:.35,luecke:42,farben:[0xfff8ec,0xffd42e,0xffd42e,0x8a7be0,0xe08ab4,0xfff8ec],mindest:.35})}
 
 /* ---------- Fichten ---------- */
-const nadelstoff=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide}),wehen={value:0}
-nadelstoff.onBeforeCompile=s=>{
-  s.uniforms.zeit=wehen
-  s.vertexShader='uniform float zeit;\n'+s.vertexShader.replace('#include <begin_vertex>',`vec3 transformed=position;
-  #ifdef USE_INSTANCING
-  float ph=instanceMatrix[3].x*.4+instanceMatrix[3].z*.3;transformed.xz+=vec2(.8,.5)*.02*position.y*position.y*sin(zeit*.9+ph)+.012*length(position.xz)*sin(zeit*2.6+position.y*9.+ph);
-  #endif`)
-  s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>','vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
-}
-function fichte(lagen,aeste,fein,ab=.1){
-  const p=[],n=[],c=[],k=new C,dreh=(a,x,z)=>[x*Math.cos(a)-z*Math.sin(a),x*Math.sin(a)+z*Math.cos(a)]
-  const tri=(P,Q,R,a,hell)=>{for(const v of [P,Q,R]){const [x,z]=dreh(a,v[0],v[2]);p.push(x,v[1],z);const l=Math.hypot(x,z)||1;n.push(x/l*.75,.66,z/l*.75);const t=Math.min(1,Math.hypot(v[0],v[2])/.24);k.setRGB(.022+.05*t*hell,.062+.12*t*hell,.04+.035*t*hell);c.push(k.r,k.g,k.b)}}
-  for(let i=0;i<6;i++){const a=i*pi/3,b=a+pi/3,q=(w,r,y)=>[Math.cos(w)*r,y,Math.sin(w)*r],A=q(a,.02,0),B=q(b,.02,0),D=q(a,.003,.95),E=q(b,.003,.95);for(const t of [[A,D,B],[B,D,E]])for(const v of t){p.push(...v);n.push(v[0]*50,0,v[2]*50);c.push(.13,.085,.055)}}
-  for(let l=0;l<lagen;l++){const u=l/lagen,y=ab+(.97-ab)*u,r=.225*(1-u)**.86+.012
-    for(let i=0;i<aeste;i++){
-      const a=(i+l*.37)*2*pi/aeste+wuerfel()*.35,L=r*(.78+.44*wuerfel()),yy=y+wuerfel()*.03,w=L*.36,h=.75+.5*wuerfel()
-      const kn=(t)=>[L*t,yy-L*.42*t*t+L*.1*t,0]
-      if(!fein){tri([0,yy+.035,0],[L*.8,yy-L*.3,-w],[L,yy-L*.34,0],a,h);tri([0,yy+.035,0],[L,yy-L*.34,0],[L*.8,yy-L*.3,w],a,h);continue}
-      for(let s=0;s<fein;s++){const t=(s+.15)/fein,e=(s+1.1)/fein,K=kn(t),M=kn(Math.min(1.04,e)),br=w*(1.05-t*.75)
-        for(const v of [-1,1])tri(K,M,[K[0]+(M[0]-K[0])*.95+.012,K[1]-br*.42,v*br],a,h)}
-    }
-  }
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('normal',new T.Float32BufferAttribute(n,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));return g
-}
 {
-  const nah=[...baeume.filter(b=>Math.hypot(b[0],b[1])<36),],fern=baeume.filter(b=>Math.hypot(b[0],b[1])>=36),m=new T.Object3D
-  const setze=(liste,g,schatten)=>{const o=new T.InstancedMesh(g,nadelstoff,liste.length);liste.forEach(([x,z,h,d],i)=>{m.position.set(x,hoehe(x,z)-.1,z);m.rotation.set(0,d,0);const b=h*(.9+.25*Math.sin(d*9));m.scale.set(b,h,b);m.updateMatrix();o.setMatrixAt(i,m.matrix)});o.castShadow=schatten;o.frustumCulled=false;szene.add(o)}
-  setze(nah,fichte(19,9,4),true);setze([[...ORT.matteA,11.5,.4],[...ORT.matteB,13,2]],fichte(17,9,4,.27),true);setze(fern,fichte(13,7,0),false)
+  const w=wuerfel,{nadel,laub}=waldstoffe(w),m=new T.Object3D
+  const setze=(liste,g,stoff,schatten)=>{if(!liste.length)return;const o=new T.InstancedMesh(g,stoff,liste.length),f=new C;liste.forEach(([x,z,h,d],i)=>{m.position.set(x,hoehe(x,z)-.06,z);m.rotation.set(.035*Math.sin(d*5),d,.035*Math.cos(d*7));const b=h*(.88+.26*Math.sin(d*9));m.scale.set(b,h,b);m.updateMatrix();o.setMatrixAt(i,m.matrix);o.setColorAt(i,f.setRGB(.86+.24*Math.sin(d*13),.92+.14*Math.sin(d*17),.86+.2*Math.sin(d*23)))});o.castShadow=schatten;o.receiveShadow=false;o.frustumCulled=false;szene.add(o)}
+  const ART={fichte:[{},'nadel'],breit:[{breite:.27,haengen:.62,lagen:20,farbe:[.035,.11,.065],spitze:[.09,.21,.1]},'nadel'],jung:[{lagen:13,aeste:7,breite:.34,ab:.05,haengen:.12,farbe:[.07,.18,.06],spitze:[.22,.37,.11],stamm:.022},'nadel'],
+    laerche:[{lagen:20,aeste:6,breite:.2,haengen:.3,luecke:.2,ab:.18,farbe:[.13,.2,.05],spitze:[.32,.38,.1]},'nadel'],tot:[{tot:true,lagen:26,aeste:4,breite:.17,haengen:.35},'nadel'],ahorn:[{},'laub']}
+  for(const k in ART){const [o,s]=ART[k],l=baeume.filter(b=>b[4]===k),fern=b=>Math.hypot(b[0],b[1])>=34,bau=q=>s==='laub'?laubbaum(w,q?{ballen:9,karten:13}:{}):nadelbaum(w,{...o,...(q?{lagen:Math.round((o.lagen||22)*.62),aeste:Math.min(6,o.aeste||6),glied:1}:{})})
+    setze(l.filter(b=>!fern(b)),bau(false),s==='laub'?laub:nadel,true);setze(l.filter(fern),bau(true),s==='laub'?laub:nadel,false)}
+  setze([[...ORT.matteA,11.5,.4],[...ORT.matteB,13,2]],nadelbaum(w,{ab:.29,lagen:19,aeste:9,breite:.22}),nadel,true)
+  // Unterwuchs: Alpenrosen, Latschen am Grat, Büsche am Waldrand.
+  const S1=[],S2=[],S3=[];for(let i=0;i<900;i++){const x=w()*150-75,z=w()*115-85;if(!platzFrei(x,z))continue;const q=Math.sin(x*.19+.7)*Math.sin(z*.17+2);if(z<-34&&q>.1&&S2.length<70)S2.push([x,z,.7+w()*.9,w()*6.3]);else if(q>.42&&S1.length<70)S1.push([x,z,.26+w()*.26,w()*6.3]);else if(q<-.5&&S3.length<45)S3.push([x,z,.7+w()*.9,w()*6.3])}
+  setze(S1,strauch(w,{bluete:[.42,.12,.24]}),laub,false);setze(S2,strauch(w,{karten:40,hoch:.6,farbe:[.03,.1,.05],hellf:[.1,.22,.09]}),nadel,false);setze(S3,strauch(w,{karten:54,hoch:1,farbe:[.07,.15,.03],hellf:[.2,.32,.08]}),laub,false)
 }
 
 /* ---------- Felsen und ferne Berge ---------- */
 {
   const b=new Bau()
-  for(let i=0;i<150;i++){const a=wuerfel()*170-85,z=wuerfel()*130-88;if(Math.hypot(a,z)<13||Math.hypot(a-ORT.huette[0],z-ORT.huette[1])<6||wuerfel()>.25+.75*stufe(-20,-60,z))continue;const s=.1+wuerfel()**4*.75;b.stein(a,hoehe(a,z)+s*.12,z,s,[0x9a968a,0x84847c,0xaaa491][i%3])}
+  for(let i=0;i<150;i++){const a=wuerfel()*170-85,z=wuerfel()*130-88;if(Math.hypot(a,z)<13||Math.hypot(a-ORT.huette[0],z-ORT.huette[1])<6||wuerfel()>.25+.75*stufe(-20,-60,z))continue;const s=.12+wuerfel()**4*.8;b.stein(a,hoehe(a,z)+s*.12,z,s,[0x9a968a,0x84847c,0xaaa491][i%3])}
   szene.add(b.fertig())
-  // Drei gestaffelte Bergketten. Jede ist etwas heller und dunstiger.
+  // Felsgruppen und liegende Stämme geben der Wiese Halt.
+  const q=new Bau();for(const [x,z,s] of FELSEN){for(let i=0;i<9;i++){const a=i*2.4,r=i?s*(.5+.45*wuerfel()):0,k=s*(i?.22+.4*wuerfel():.85),X=x+Math.cos(a)*r*1.3,Z=z+Math.sin(a)*r;q.stein(X,hoehe(X,Z)+k*.25,Z,k,[0x8d8c86,0x77787a,0xa19a8b][i%3],.55+.5*wuerfel())}}
+  for(const [x,z,d,l] of [[-15,22,.7,4.5],[17,-17,2.1,5.5],[-41,-6,.2,5],[14,19,1.3,3.6]]){const p=[x-Math.cos(d)*l/2,0,z-Math.sin(d)*l/2],e=[x+Math.cos(d)*l/2,0,z+Math.sin(d)*l/2];p[1]=hoehe(p[0],p[2])+.22;e[1]=hoehe(e[0],e[2])+.2;q.stab(p,e,.27,0x5a4433,.19,9);for(let i=0;i<4;i++){const t=.2+.2*i,X=p[0]+(e[0]-p[0])*t,Z=p[2]+(e[2]-p[2])*t,Y=p[1]+.15;q.stab([X,Y,Z],[X+.3*Math.sin(i*5),Y+.35+.3*wuerfel(),Z+.3*Math.cos(i*7)],.045,0x4e3a2c,.015,5)}}
+  // Ufersteine
+  for(let i=0;i<46;i++){const a=wuerfel()*6.3,r=SEE.r+.2+wuerfel()*1.1,x=SEE.x+Math.cos(a)*r,z=SEE.z+Math.sin(a)*r/1.18,k=.1+wuerfel()**2*.45;q.stein(x,hoehe(x,z)+k*.2,z,k,[0xa3a29a,0x86888a,0x969081][i%3])}
+  for(let i=1;i<bach.length-1;i++)for(let k=0;k<12;k++){const t=k/12,s=k%2?1:-1,x=bach[i-1][0]+(bach[i][0]-bach[i-1][0])*t+s*(.8+.4*wuerfel()),z=bach[i-1][1]+(bach[i][1]-bach[i-1][1])*t,g=.09+wuerfel()*.22;q.stein(x,hoehe(x,z)+g*.3,z,g,[0x9a9a94,0x7e8082][k%2])}
+  szene.add(q.fertig())
+  // Vier Bergketten mit Graten, Rinnen und Schnee. Licht und Schatten kommen von der echten Sonne.
   for(let j=0;j<4;j++){
-    const r=165+j*75,p=[],c=[],nn=[],i2=[];let h0=0
-    for(let i=0;i<=240;i++){const a=i/240*2*pi,q=a*3
-      let h=r*(.045+.03*j)*(.75+.5*Math.sin(q+j*2.1)+.35*Math.sin(q*2.7+j)+.22*Math.sin(q*6.1+j*3)+.1*Math.sin(q*14.3)+.05*Math.sin(q*31+j))
-      h=Math.max(2,h)*(j<1?.5+.5*stufe(-.2,.8,-Math.cos(a)):1)
-      p.push(Math.sin(a)*r,h-20,Math.cos(a)*r,Math.sin(a)*r,-70,Math.cos(a)*r);nn.push(-Math.sin(a),.4,-Math.cos(a),-Math.sin(a),.1,-Math.cos(a))
-      const hang=stufe(-.03,.05,(h-h0)/r)*.16+.84,schnee=j===3&&h>r*.17?1.7:1;for(let k=0;k<2;k++)c.push(.2*hang*schnee,.27*hang*schnee,.27*hang*schnee);h0=h
-      if(i<240)i2.push(i*2,i*2+1,i*2+2,i*2+2,i*2+1,i*2+3)}
-    const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.setIndex(i2)
-    const u={nf:GU.nf,rand:himmel.material.uniforms.rand,hell:himmel.material.uniforms.hell,licht:{value:new C},t:{value:.38+.14*j}};ketten.push(u)
-    const m=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:u,vertexShader:'attribute vec3 color;varying vec3 f;varying float y;void main(){f=color;y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader:`varying vec3 f;varying float y;uniform vec3 rand,licht;uniform float t,hell;void main(){gl_FragColor=vec4(mix(f*licht,rand*hell,clamp(t+.45*(1.-smoothstep(-25.,8.,y)),0.,1.)),1.);
+    const r=165+j*75,p=[],s=[],i2=[],N=300,K=8,grat=q=>{let h=.78+.5*Math.sin(q*3+j*2.1)+.33*Math.sin(q*8+j),a=.34;for(let o=0;o<4;o++){h+=a*(1-2*Math.abs(Math.sin(q*(o===0?9:o===1?17:o===2?37:71)*.5+j*3+o*1.7)));a*=.5}return h}
+    for(let i=0;i<=N;i++){const a=i/N*2*pi;let H=Math.max(3,r*(.05+.036*j)*grat(a))*(j<1?.5+.5*stufe(-.2,.8,-Math.cos(a)):1)
+      for(let k=0;k<=K;k++){const t=k/K,rinne=(Math.sin(a*60+k*.9+j)+.6*Math.sin(a*131-k*1.3))*(.02+.03*t),y=-20+H*(1-t**.85*(1+rinne*4))-50*t*t,w=a+rinne*.02*k,R=r-H*1.1*t*(1+rinne*5);p.push(Math.sin(w)*R,y,Math.cos(w)*R);s.push(j>1?stufe(.13,.2,(y+20)/r+.05*Math.sin(a*97+k*2)):0)
+        if(i<N&&k<K){const o=i*(K+1)+k;i2.push(o,o+K+1,o+1,o+1,o+K+1,o+K+2)}}}
+    let g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('schnee',new T.Float32BufferAttribute(s,1));g.setIndex(i2);g=g.toNonIndexed();g.computeVertexNormals()
+    const n=g.attributes.normal;for(let i=0;i<n.count;i++)if(n.getY(i)<0)n.setXYZ(i,-n.getX(i),-n.getY(i),-n.getZ(i))
+    const h=himmel.material.uniforms,u={rand:h.rand,hell:h.hell,sonne:h.sonne,licht:{value:new C},luft:{value:new C},t:{value:.24+.15*j}};ketten.push(u)
+    const m=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,uniforms:u,vertexShader:'attribute float schnee;varying vec3 n;varying float y,w;void main(){n=normal;w=schnee;y=position.y;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader:`varying vec3 n;varying float y,w;uniform vec3 rand,licht,luft,sonne;uniform float t,hell;void main(){float d=max(0.,dot(normalize(n),sonne)*.8+.2);vec3 f=mix(mix(vec3(.05,.09,.045),vec3(.2,.19,.18),smoothstep(-16.,14.,y)),vec3(.85,.88,.93),smoothstep(.35,.6,w));vec3 c=f*(licht*d+luft);gl_FragColor=vec4(mix(c,rand*hell,clamp(t+.5*(1.-smoothstep(-25.,14.,y)),0.,.97)),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
       }`}))
-    m.frustumCulled=false;m.renderOrder=-5+(-j);szene.add(m)
+    m.frustumCulled=false;m.renderOrder=-5-j;szene.add(m)
   }
+}
+
+/* ---------- Bergsee und Bach ---------- */
+{
+  const h=himmel.material.uniforms,p=[],i2=[],q=[];const pkt=(x,y,z,f)=>{p.push(x,y,z);q.push(f)}
+  pkt(SEE.x,SEEHOEHE+.12,SEE.z,0);for(let i=0;i<=40;i++){const a=i/40*6.2832;pkt(SEE.x+Math.cos(a)*(SEE.r+1.5),SEEHOEHE+.12,SEE.z+Math.sin(a)*(SEE.r+1.5),0);if(i)i2.push(0,i+1,i)}
+  const L=[];for(let i=1;i<bach.length;i++)for(let k=0;k<10;k++){const t=k/10;L.push([bach[i-1][0]+(bach[i][0]-bach[i-1][0])*t,bach[i-1][1]+(bach[i][1]-bach[i-1][1])*t])}
+  let y=SEEHOEHE+.1;L.forEach(([x,z],i)=>{y=Math.min(y,hoehe(x,z)+.17);const [a,b]=L[Math.min(L.length-1,i+1)],[c,d]=L[Math.max(0,i-1)],l=Math.hypot(a-c,b-d)||1,u=(b-d)/l*.85,v=-(a-c)/l*.85,o=p.length/3;pkt(x-u,y,z-v,1);pkt(x+u,y,z+v,1);if(i)i2.push(o-2,o-1,o,o-1,o+1,o)})
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('fliesst',new T.Float32BufferAttribute(q,1));g.setIndex(i2)
+  const m=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,transparent:true,uniforms:{zeit:h.zeit,rand:h.rand,zenit:h.zenit,sonne:h.sonne,sf:h.sf,hell:h.hell,glut:h.glut,mond:h.mond,nf:GU.nf,n:GU.n},vertexShader:'attribute float fliesst;varying vec3 w;varying float s,d;void main(){w=position;s=fliesst;vec4 q=viewMatrix*vec4(position,1.);d=-q.z;gl_Position=projectionMatrix*q;}',
+    fragmentShader:`varying vec3 w;varying float s,d;uniform float zeit,hell,glut,mond,n;uniform vec3 rand,zenit,sonne,sf,nf;
+    float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+    float n2(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+1.),f.x),f.y);}
+    void main(){vec2 p=w.xz*1.7+vec2(zeit*.25,-zeit*(.3+s*2.2)),q=w.xz*4.1-vec2(zeit*.4,zeit*(.2+s*3.));float e=.08;
+      float a=n2(p)+.5*n2(q);vec3 N=normalize(vec3((n2(p+vec2(e,0.))+.5*n2(q+vec2(e,0.))-a)*-.9,1.,(n2(p+vec2(0.,e))+.5*n2(q+vec2(0.,e))-a)*-.9));
+      vec3 V=normalize(w-cameraPosition),R=reflect(V,N);R.y=abs(R.y);float F=.06+.94*pow(1.-max(0.,-dot(V,N)),4.);
+      vec3 h=mix(rand,zenit,pow(smoothstep(0.,.62,R.y),.72));float g=max(0.,dot(R,sonne));h+=sf*(pow(g,40.)*.8+pow(g,420.)*14.)*(1.-.5*mond);
+      vec3 c=mix(mix(vec3(.02,.09,.09),vec3(.1,.2,.17),s)*(rand+.1)*.8,h,clamp(F+.12,0.,1.));
+      // Einzelne Glitzerpunkte tanzen auf den Wellen.
+      float fu=step(.985,h2(floor(w.xz*9.)+floor(zeit*5.)*.37))*smoothstep(.25,.9,dot(normalize(vec3(R.x,.2,R.z)),normalize(vec3(sonne.x,.2,sonne.z))));c+=sf*fu*2.4*(1.-mond*.6)+s*smoothstep(1.1,1.4,a)*.25*rand;
+      float f=1.-exp(-n*n*d*d);gl_FragColor=vec4(mix(c*hell,nf,f),.93);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`}));m.renderOrder=-1;szene.add(m)
+  // Schilf am Ufer
+  const f=[],c=[],nn=[];for(let i=0;i<260;i++){const a=.6+wuerfel()*3.4+(i%3)*.5,r=SEE.r-.4+wuerfel()*.9,x=SEE.x+Math.cos(a)*r,z=SEE.z+Math.sin(a)*r/1.18,b=wuerfel()*6.3,H=.7+wuerfel()*.9,u=Math.cos(b)*.016,v=Math.sin(b)*.016,y=hoehe(x,z)-.05,k=.6+.6*wuerfel();f.push(x-u,y,z-v,x+u,y,z+v,x+u*9,y+H,z+v*6);for(let q=0;q<3;q++){nn.push(0,.9,.4);c.push(.16*k+q*.03,.26*k,.07*k)}}
+  const sg=new T.BufferGeometry();sg.setAttribute('position',new T.Float32BufferAttribute(f,3));sg.setAttribute('normal',new T.Float32BufferAttribute(nn,3));sg.setAttribute('color',new T.Float32BufferAttribute(c,3));szene.add(new T.Mesh(sg,new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})))
 }
 
 /* ---------- Lichter im Tal: Sicherheit, aber unerreichbar ---------- */
@@ -316,13 +347,14 @@ export function weltbild(t,dt,{feuer=0,lampenF=0,boe=1,stoerer=[]}={}){
   szene.fog.color.copy(j.nf).multiplyScalar(h);szene.fog.density=j.n
   const u=himmel.material.uniforms;u.zeit.value=t;u.zenit.value.copy(j.zenit);u.rand.value.copy(j.rand);u.sonne.value.copy(j.sr);u.sf.value.copy(j.sf);u.sterne.value=j.sterne;u.mond.value=j.mond;u.wolken.value=j.wolken;u.glut.value=j.glut;u.hell.value=h
   himmel.position.copy(kamera.position)
-  for(const k of ketten)k.licht.value.copy(j.sf).multiplyScalar(j.s*.3*h).add(szene.fog.color)
+  for(const k of ketten){const m=1-.72*j.mond;k.licht.value.copy(j.sf).multiplyScalar(j.s*.34*h*m);k.luft.value.copy(j.hf).multiplyScalar(j.h*.34*h*m)}
   GU.zeit.value=wehen.value=t;GU.auge.value.copy(kamera.position);GU.sr.value=j.sr;GU.sf.value.copy(j.sf).multiplyScalar(sonne.intensity);GU.hf.value.copy(j.hf).multiplyScalar(himmellicht.intensity);GU.bf.value.copy(j.bf).multiplyScalar(himmellicht.intensity)
   GU.nf.value.copy(szene.fog.color);GU.n.value=j.n;GU.feuer.value.w=feuer;GU.boe.value=boe;GU.grau.value=j.mond*.62*(1-Math.min(.6,lampenF*.01));GU.schatten.value=1-j.mond*.6
   lampe.intensity=lampenF;GU.lp.value.copy(lampe.position);GU.lr.value.copy(lampe.target.position).sub(lampe.position).normalize();GU.lf.value.copy(lampe.color).multiplyScalar(lampenF)
   GU.stoer.value.forEach((v,i)=>{const s=stoerer[i];s?v.set(s[0],s[1],s[2],s[3]):v.set(0,0,0,0)})
   tal.visible=j.sterne>.2;tal.material.opacity=Math.min(1,j.sterne)*h
   if(++schattenZaehler%3===0)maler.shadowMap.needsUpdate=true
-  maler.render(szene,kamera)
+  maler.info.reset();if(film)film.bild(szene,kamera,t,j.mond);else maler.render(szene,kamera)
 }
+film=filmlook(maler)
 groesse()

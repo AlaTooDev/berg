@@ -66,7 +66,7 @@ export function kuh(nr=0){
   o.scale.setScalar(.95+.13*((nr*37%10)/10))
   o.traverse(m=>{if(m.isMesh){m.castShadow=true;if(m!==knie&&!beinM.includes(m))koerper.push(m)}})
   let liegt=0,phase=nr*2.1
-  return {o,kopf,blick,
+  return {o,kopf,blick,beine:[...beinM,knie],
     // haltung: 0 steht, 1 liegt. senken: Kopf zum Gras. weg: gelaufene Meter.
     pose(t,{weg=0,tempo=0,senken=0,drehen=0,liegen=0,kauen=0}){
       liegt=liegen;const da=ahnung.value<.97
@@ -85,7 +85,7 @@ export function kuh(nr=0){
 let f2;function fell2(){return f2??=Object.assign(fell.clone(),{side:T.DoubleSide,onBeforeCompile:fell.onBeforeCompile})}
 export const koerper=[]
 export function kuhlicht(v){// Harte Regel: Bei 0 wird kein Körper und kein Schatten gezeichnet, nur die Augen bleiben.
-  ahnung.value=1-Math.min(1,v*1.4);koerper.forEach(m=>m.visible=v>.02);fell.color.setScalar(v);fell2().color.setScalar(v)}
+  ahnung.value=1-Math.min(1,v*1.4);koerper.forEach(m=>m.visible=v>.02);fell.visible=fell2().visible=v>.02;fell.color.setScalar(v);fell2().color.setScalar(v)}
 
 /* ---------- Menschen ---------- */
 const haut=0xd29a70

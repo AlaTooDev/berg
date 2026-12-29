@@ -1,8 +1,8 @@
 // Herz des Spiels: Uhr, Daumensteuerung, Berühren, Werfen, Lampe, Herde, Begleiter und Echos.
 // Den Ablauf der Geschichte erzählt regie.js.
 import * as T from './three.js'
-import {szene,kamera,hoehe,ORT,staemme,weltbild,stimmung,anpassung,jetzt,feuerlicht,lampe,maler,setzeGuete} from './welt.js'
-import {zelt,matte,feuer,mast,huette,luft,scheit,handy,taschenlampe,lichtkegel,rucksack} from './lager.js'
+import {szene,kamera,hoehe,ORT,staemme,weltbild,stimmung,anpassung,jetzt,feuerlicht,lampe,maler,setzeGuete,SEE} from './welt.js'
+import {zelt,matte,feuer,mast,huette,luft,scheit,handy,taschenlampe,lichtkegel,rucksack,schlafsack} from './lager.js'
 import {kuh,mensch,hand,kuhlicht,schimmer,koerper} from './figuren.js'
 import {Herde} from './herde.js'
 import {Ton} from './ton.js'
@@ -33,9 +33,12 @@ function brichAb(){lauf++;for(const w of wartende)w.nein(ABBRUCH);wartende.clear
 /* ---------- Figuren ---------- */
 const ROT=0xa8402c
 export const ben=mensch({jacke:0x2f6f8f,bart:true}),leo=mensch({jacke:0x5a7a3a,muetze:0xc8502e}),ich=mensch({jacke:ROT,rucksack:true}),wanderer=mensch({jacke:ROT,rucksack:true})
+// Zwei weitere Ausgaben von dir. Man sieht sie nur einmal, alle im selben Schritt.
+export const ich2=mensch({jacke:ROT,rucksack:true}),ich3=mensch({jacke:ROT,rucksack:true})
+const figuren=[ben,leo,ich,wanderer,ich2,ich3]
 export const leute={Ben:ben,Leo:leo}
-for(const f of [ben,leo,ich,wanderer]){szene.add(f.o);f.x=f.z=0;f.a=0;f.y=0;f.ziel=null;f.folgt=false}
-ich.kegel=lichtkegel(13,2.6);ich.kegel.position.set(.2,1.15,.3);ich.kegel.rotation.y=pi;ich.o.add(ich.kegel);ich.schein=schimmer(0xffe9c0,1.6,ich.o,.2,1.15,.35);ich.kegel.visible=ich.schein.visible=false
+for(const f of figuren){szene.add(f.o);f.x=f.z=0;f.a=0;f.y=0;f.ziel=null;f.folgt=false}
+for(const f of [ich,ich2,ich3]){f.kegel=lichtkegel(13,2.6);f.kegel.position.set(.2,1.15,.3);f.kegel.rotation.y=pi;f.o.add(f.kegel);f.schein=schimmer(0xffe9c0,1.6,f.o,.2,1.15,.35);f.kegel.visible=f.schein.visible=false;f.o.visible=false}
 export function stelle(f,x,z,a=f.a,haltung='steht',y=0){Object.assign(f,{x,z,a,haltung,y,ziel:null,folgt:false,schlaeft:false,schaut:null,tempo:0});f.o.visible=true;f.pose(S.uhr,0,true);setzeFigur(f)}
 export const blickAn=(a,b)=>Math.atan2(b[0]-a[0],b[1]-a[1])
 function setzeFigur(f){f.o.position.set(f.x,hoehe(f.x,f.z)+f.y,f.z);f.o.rotation.y=f.a}
@@ -46,7 +49,7 @@ function figurBild(f,dt){
   let v=0
   if(f.ziel){const dx=f.ziel.x-f.x,dz=f.ziel.z-f.z,d=Math.hypot(dx,dz);if(d<.12)f.ziel=null;else{v=Math.min(f.ziel.tempo,d/dt);f.a+=winkel(Math.atan2(dx,dz)-f.a)*(1-Math.exp(-dt*7));f.x+=dx/d*v*dt;f.z+=dz/d*v*dt;for(const [a,b,r] of staemme){const q=Math.hypot(f.x-a,f.z-b);if(q<r+.3&&q>.01){f.x=a+(f.x-a)/q*(r+.3);f.z=b+(f.z-b)/q*(r+.3)}}}}
   else if(f.schaut&&f.haltung==='steht'){const w=winkel(Math.atan2(f.schaut[0]-f.x,f.schaut[2]-f.z)-f.a);if(Math.abs(w)>.6)f.a+=w*(1-Math.exp(-dt*2.5))}
-  f.tempo+=(v-f.tempo)*(1-Math.exp(-dt*8));f.weg+=f.tempo*dt;f.pose(S.uhr,dt);setzeFigur(f)
+  f.tempo+=(v-f.tempo)*(1-Math.exp(-dt*8));f.weg+=f.tempo*dt;f.pose(S.uhr,dt);setzeFigur(f);f.rede?.setze(f.x,f.z,hoehe(f.x,f.z)+(f.haltung==='steht'?1.6:1))
 }
 
 /* ---------- Sprechen: eine gemeinsame Tonspur, damit nie zwei Stimmen gleichzeitig laufen ---------- */
@@ -60,21 +63,21 @@ export async function sag(id,{von=null,x,z,y,tief=0,hall=0,v=1}={}){
   // Bei Dauerlärm am Mikro nicht ewig warten: Aufnahme verwerfen, dann ist die Spur frei.
   if(!await bis(reserviere,5)){stimme.verwerfe();stimme.maske(.4);await bis(reserviere,20)}
   const p=x!==undefined?{x,z,y:y??1.2}:{x:f.x,z:f.z,y:hoehe(f.x,f.z)+(f.haltung==='steht'?1.6:1)}
-  const o=ton.spiele(id,{...p,v:1.25*v,tief,hall:hall+(S.nacht?.06:0),nah:tief?6:4,rolle:.55}),d=(o?.dauer??Math.max(1.6,text.length/15))+.22
-  belege(d);S.protokoll.push({t:S.uhr,art:'stimme',id,d});if(!x&&f)f.spricht=1
+  const o=ton.spiele(id,{...p,v:1.25*v,tief,hall:hall+(S.nacht?.06:0),nah:tief?6:4,rolle:.55,rede:true}),d=(o?.dauer??Math.max(1.6,text.length/15))+.22
+  belege(d);S.protokoll.push({t:S.uhr,art:'stimme',id,d});if(x===undefined&&f){f.spricht=1;f.rede=o}
   if(S.ut||!o){el('ut').textContent=name+': '+text;el('ut').hidden=false}
-  await warte(d);if(f)f.spricht=0;el('ut').hidden=true
+  await warte(d);if(f){f.spricht=0;f.rede=null}el('ut').hidden=true
 }
 export function geraeusch(n,o={}){if(o.x!==undefined&&o.y===undefined)o.y=hoehe(o.x,o.z)+.9;return ton.spiele(n,o)}
 // Dein Echo: gedämpft, mit Hall, vom Ort, an dem du es gelassen hast.
 export async function echo(clip,x,z,{v=.9,tief=2300,hoch=0,hall=.6,herde:lockt=true,warten=true}={}){
-  if(!clip)return;if(!await bis(reserviere,12))return;const o=ton.spiele(clip,{x,z,y:hoehe(x,z)+1.4,v,tief,hoch,hall,nah:7,rolle:.6}),d=Math.min(3.5,o?.dauer??1.2)
+  if(!clip)return;if(!await bis(reserviere,12))return;const o=ton.spiele(clip,{x,z,y:hoehe(x,z)+1.4,v,tief,hoch,hall,nah:7,rolle:.6,rede:true}),d=Math.min(3.5,o?.dauer??1.2)
   belege(d+.3);S.protokoll.push({t:S.uhr,art:'echo',d,x,z});if(lockt)herde.laut(x,z,'echo');if(warten)await warte(d+.3)
 }
 
 /* ---------- Herde ---------- */
 export const herde=new Herde(),kuehe=[];for(let i=0;i<9;i++){const k=kuh(i);szene.add(k.o);kuehe.push(k)}
-herde.hindernisse=[[...ORT.zelt,1.9],[...ORT.feuer,1.1],[...ORT.huette,3.3],...staemme]
+herde.hindernisse=[[...ORT.zelt,1.9],[...ORT.feuer,1.1],[...ORT.huette,3.3],[SEE.x,SEE.z,SEE.r-.9],...staemme]
 kuhlicht(0)
 export function setzeHerde(orte,{sichtbar=true}={}){herde.setze(orte);herde.tiere.forEach(k=>{k.da=sichtbar?1:0;k.offen=sichtbar?1:0})}
 let atemNach=0,rupfNach=0
@@ -128,10 +131,29 @@ function haendeBild(dt){
 export function ding(o){const d={r:2.4,art:'tipp',weite:52,geh:true,...o,p:new V,punkt:schimmer(0xffdf9a,.1,szene)};d.punkt.material.depthTest=false;d.punkt.renderOrder=20;S.ding.push(d);return d}
 export function weg(d){if(!d)return;const i=S.ding.indexOf(d);if(i>=0)S.ding.splice(i,1);szene.remove(d.punkt);d.punkt.material.dispose();if(zug?.d===d)zug=null}
 export function getan(o){return new Promise((ok,nein)=>{const d=ding({...o,tat:()=>{weg(d);ok(d)}});wartende.add({f:()=>false,ende:1e9,ok,nein,l:lauf,d})})}
+// Beschriftung direkt am Gegenstand: welche Geste und was sie bewirkt.
+const WORT={zelt:'Zelt hochziehen',holz:'Holz nehmen',los:'Holz aufheben',ring:'Holz hineinwerfen',matte:'Ins Zelt legen',auf:'Aufstehen',glut:'Glut anpusten',sitz:'Hinsetzen',zip:'Reißverschluss ziehen',raus:'Aus dem Zelt',tuer:'Anklopfen',handy:'Handy aufheben',heb:'Handy zurückholen',hering:'Hering rausziehen',sack:'Schlafsack festhalten',rein:'In die Hütte',stemm:'Tür zudrücken',klopf:'Zurückklopfen',bein:'Ben hochziehen',ich:'Wecken'}
+const GESTE={tipp:'tippen',zieh:'ziehen',halt:'gedrückt halten'}
+const schilder=Array.from({length:3},()=>{const e=document.createElement('div');e.className='schild';e.innerHTML='<i></i><b></b><small></small>';el('schilder').append(e);return {e,i:e.children[0],b:e.children[1],k:e.children[2],an:false}})
+function schild(s,art,wort,geste,x,y,nah=true){const g=innerWidth,h=innerHeight,k=art+'|'+wort+'|'+geste;if(s.was!==k){s.was=k;s.i.className=art;s.b.textContent=wort;s.k.textContent=geste}
+  // Pfeife und Tipptext unten in der Mitte bleiben frei.
+  const mitte=Math.abs(x-g/2);if(mitte<190&&S.tippBis)y=Math.min(y,h-150);if(mitte<95)y=Math.min(y,h-104)
+  s.an=true;s.e.style.transform=`translate(${Math.round(klemm(x,70,g-70))}px,${Math.round(klemm(y,74,h-46))}px)`;s.e.classList.add('an');s.e.classList.toggle('fern',!nah)}
 function dingeBild(){
+  for(const s of schilder)s.neu=false
   for(const d of S.ding){const o=d.ort();d.welt=o;d.fern=Math.hypot(o.x-S.x,o.z-S.z);d.p.copy(o).project(kamera);d.vorn=d.p.z<1&&Math.abs(d.p.x)<1.1&&Math.abs(d.p.y)<1.1
     d.sx=(d.p.x+1)/2*innerWidth;d.sy=(1-d.p.y)/2*innerHeight
     const e=o.distanceTo(kamera.position);d.punkt.position.copy(o);d.punkt.visible=d.vorn&&d.fern<16&&!d.still;d.punkt.scale.setScalar(e*(.105+.02*Math.sin(S.uhr*3.4)));d.punkt.material.opacity=(d.fern<d.r+.6?.95:.5)*(.75+.25*Math.sin(S.uhr*3.4))}
+  if(!S.laeuft)return
+  let n=0;const belegt=[],gesehen=new Set(),frei=!S.karteBis,liste=S.ding.filter(d=>!d.still||d.id==='ich'&&d.fern<4.5).sort((a,b)=>a.fern-b.fern)
+  if(frei&&S.lampenruf&&S.lampeDa&&S.lampenruf!==(S.lampeAn?'an':'aus')){schild(schilder[n++],'tipp',S.lampeAn?'Lampe aus':'Lampe an','tippen',innerWidth*.735,innerHeight*.8);belegt.push([innerWidth*.735,innerHeight*.8])}
+  if(frei)for(const d of liste){if(n>=3)break;const art=d.id.replace(/\d+$/,'');if(!d.vorn||d.fern>24||gesehen.has(art)||zug?.d===d&&d.art!=='halt')continue
+    const nah=d.fern<=d.r||art==='ring'||art==='auf',x=d.sx,y=d.sy-34;if(belegt.some(([a,b])=>Math.abs(a-x)<150&&Math.abs(b-y)<52))continue
+    gesehen.add(art);belegt.push([x,y]);schild(schilder[n++],nah?d.art:'geh',WORT[art]||'Anfassen',nah?d.geste||GESTE[d.art]:d.geh?'antippen zum Hingehen':'näher gehen',x,y,nah)}
+  // Ist nichts davon zu sehen, zeigt ein Pfeil am Rand die Richtung.
+  const z=S.gefahr?S.gefahr:!n&&frei&&S.frei?(q=>q?[q.welt.x,q.welt.z,WORT[q.id.replace(/\d+$/,'')]]:luft.ziel?[...luft.ziel,el('ziel').textContent||'Hier entlang']:null)(liste.find(d=>d.id!=='heb'&&d.id!=='ich')):null
+  if(z){const w=winkel(Math.atan2(S.x-z[0],S.z-z[1])-S.yaw),halb=Math.atan(Math.tan(kamera.fov*pi/360)*kamera.aspect);if(Math.abs(w)>halb*.92&&Math.hypot(S.x-z[0],S.z-z[1])>2.5)schild(schilder[n++],w>0?'links':'rechts',z[2]||'Hier entlang',S.gefahr?'hinleuchten':'umdrehen',w>0?96:innerWidth-96,innerHeight*.46)}
+  for(let i=n;i<3;i++){const s=schilder[i];if(s.an){s.an=false;s.e.classList.remove('an')}}
 }
 const trifft=(x,y)=>{let b=null,m=1e9;for(const d of S.ding){if(!d.vorn||d.fern>16)continue;const q=Math.hypot(x-d.sx,y-d.sy),w=Math.max(d.weite,d.fern<3?70:46);if(q<w&&q<m){m=q;b=d}}return b}
 let zug=null,hin=null
@@ -221,6 +243,12 @@ let fahrtlauf=null
 export function fahre({x=S.x,z=S.z,yaw=S.yaw,pitch=S.pitch,haltung=S.haltung,h},sek=1.2){fahrtlauf={a:{x:S.x,z:S.z,yaw:S.yaw,pitch:S.pitch,h:S.h},b:{x,z,yaw:S.yaw+winkel(yaw-S.yaw),pitch,h:h??HOCH[haltung]},t:0,sek};S.haltung=haltung;hin=null;const f=fahrtlauf;return bis(()=>fahrtlauf!==f)}
 export function setzeMich({x=S.x,z=S.z,yaw=S.yaw,pitch=S.pitch,haltung='steht',h}){Object.assign(S,{x,z,yaw,pitch,haltung,h:h??HOCH[haltung],tempo:0});fahrtlauf=hin=null}
 export function blende(v,sek=1){el('blende').style.transition=`opacity ${sek/(S.zeitraffer||1)}s ease`;el('blende').style.opacity=v;return warte(sek)}
+// Kapitelkarte: Uhrzeit und ein kurzer Satz, gefasst von den Klammern der Maschine.
+export function karte(zeit,text,sek=3.6){const k=el('karte');k.querySelector('b').textContent=zeit;k.querySelector('span').textContent=text;k.classList.add('an');S.karteBis=S.uhr+sek}
+// Das Ziel steht klein oben links, bis es erledigt ist.
+export function aufgabe(text=''){S.tippBis=0;el('tipp').classList.remove('an');const z=el('ziel');if(z.textContent===text)return;z.textContent=text;z.classList.toggle('an',!!text);z.style.animation='none';void z.offsetWidth;z.style.animation=''}
+// Ein Moment, den du selbst gesehen hast, blitzt noch einmal auf.
+export async function rueckblende(name,sek=1.5){const c=S.foto?.[name],r=el('rueck');if(!c)return;r.replaceChildren(c);ton.spiele('huii',{v:.35,tempo:.8,hall:.4});r.classList.add('an');await warte(sek);r.classList.remove('an')}
 export function tipp(s,sek=6){const e=el('tipp');e.textContent=s;e.classList.add('an');S.tippBis=S.uhr+sek}
 // Sanfte Hilfe für wenige Schlüsselmomente. Sobald du selbst schaust, lässt sie los.
 export function lenke(x,z,sek=2,rahmen=.5){S.lenkt={x,z,bis:S.uhr+sek,rahmen}}
@@ -252,26 +280,29 @@ export function schritt(dt){
   if(S.kapitel===1&&S.frei&&S.uhr-(S.spurAb||0)>.1){S.spurAb=S.uhr;S.spur.push([S.uhr,S.x,S.z,S.yaw,S.traegt.length]);if(S.spur.length>1400)S.spur.shift()}
   if(S.lampeAn){S.hell+=(.3-S.hell)*(1-Math.exp(-dt*9));if(S.kapitel===2&&S.uhr-(S.lsAb||0)>.1){S.lsAb=S.uhr;S.lampenspur.push(S.yaw)}}else S.hell+=(1-S.hell)*(1-Math.exp(-dt*(S.hell<.5?.42:.6)))
   if(stimme.an&&S.laeuft){const p=stimme.pegel;S.pegel=p}else S.pegel=0
-  for(const f of [ben,leo,ich,wanderer])figurBild(f,dt)
+  for(const f of figuren)figurBild(f,dt)
   herdeBild(dt);flugBild(dt);S.jedesBild?.(dt)
   if(S.echos.length&&still()&&!S.echoBesetzt){const i=S.echos.findIndex(e=>S.uhr>=e.ab);if(i>=0){const [e]=S.echos.splice(i,1);if(S.uhr-e.ab<25)echo(e.clip,e.x,e.z,{v:e.v,herde:!e.ruhig,warten:false,hall:e.ruhig?1:.6}).catch(()=>{})}}
+  if(S.karteBis&&S.uhr>S.karteBis){S.karteBis=0;el('karte').classList.remove('an')}
   if(S.tippBis&&S.uhr>S.tippBis){S.tippBis=0;el('tipp').classList.remove('an')}
   if(S.lenkt){const l=S.lenkt,w=winkel(Math.atan2(S.x-l.x,S.z-l.z)-S.yaw);if(blickt||S.uhr>l.bis||Math.abs(w)<l.rahmen)S.lenkt=null;else{S.lv=(S.lv||0)+(klemm(w*1.7,-1.9,1.9)-(S.lv||0))*Math.min(1,dt*4);S.yaw+=S.lv*dt}}else S.lv=0
   pruefe()
 }
 export function zeichne(dt){
   const w=S.schritte*3.4,g=Math.min(1,S.tempo/2.4),a=S.haltung==='liegt'?.006:.004
-  kamera.position.set(S.x+.012*Math.sin(w)*g*Math.cos(S.yaw),hoehe(S.x,S.z)+S.h-.03*Math.abs(Math.sin(w))*g+a*Math.sin(S.uhr*1.4)+(S.wackel||0)*(Math.random()-.5)*.05,S.z)
+  kamera.position.set(S.x+.012*Math.sin(w)*g*Math.cos(S.yaw),hoehe(S.x,S.z)+S.h+(S.boden||0)-.03*Math.abs(Math.sin(w))*g+a*Math.sin(S.uhr*1.4)+(S.wackel||0)*(Math.random()-.5)*.05,S.z)
+  const lupe=(S.lupe||1);if(Math.abs(kamera.zoom-lupe)>.002){kamera.zoom+=(lupe-kamera.zoom)*(1-Math.exp(-dt*1.8));kamera.updateProjectionMatrix()}
   kamera.rotation.set(S.pitch,S.yaw,(S.neige||0)+.004*Math.sin(w)*g);kamera.updateMatrixWorld()
   haendeBild(dt);dingeBild()
   const f=feuer.bild(S.uhr,dt,kamera.position);feuerlicht.position.set(ORT.feuer[0],hoehe(...ORT.feuer)+1+.05*Math.sin(S.uhr*9),ORT.feuer[1]);feuerlicht.intensity=f*7.5+feuer.glut*1.2
   // Taschenlampe leicht aus der rechten Hand, folgt mit einem Hauch Trägheit.
   auge.set(.3,-.2,-.85).applyMatrix4(kamera.matrixWorld);lampe.position.copy(auge);kamera.getWorldDirection(ziel);lampe.target.position.copy(kamera.position).addScaledVector(ziel,12);lampe.target.updateMatrixWorld()
   const b=S.blinkt??(Math.sin(S.uhr*S.mastT)>.2?1:.04);S.mast=(S.mast||0)+(b-(S.mast||0))*Math.min(1,dt*9);mast.blinke(S.mast*(.4+.6*(1-S.tag)))
-  luft.bild(S.uhr,dt,S.falterTag??S.tag,kamera.position)
+  luft.feuer=feuer.kraft;luft.bild(S.uhr,dt,S.falterTag??S.tag,kamera.position)
   const n=herde.tiere.map(k=>[k.x,k.z,1.35,.8*k.offen,Math.hypot(k.x-S.x,k.z-S.z)]).sort((a,b)=>a[4]-b[4]).slice(0,7).filter(k=>k[3]>.05)
   anpassung(S.nacht>.3?1+(S.hell-1)*S.nacht:1);weltbild(S.uhr,dt,{feuer:f,lampenF:S.lampeAn?58*(.97+.03*Math.sin(S.uhr*31))*(S.lampenrest??1):0,boe:S.boe,stoerer:[[S.x,S.z,.62,.35],...n]})
-  ton.ohr(S.x,kamera.position.y,S.z,S.yaw);ton.atmo({tag:S.tag,nacht:S.nacht,morgen:S.morgen,feuer:feuer.kraft,spannung:S.spannung,x:ORT.feuer[0],z:ORT.feuer[1]})
+  if(S.merke){const c=document.createElement('canvas'),m=maler.domElement;c.width=640;c.height=Math.round(640*m.height/m.width);c.getContext('2d').drawImage(m,0,0,c.width,c.height);S.foto[S.merke]=c;S.merke=null}
+  ton.ohr(S.x,kamera.position.y,S.z,S.yaw);ton.atmo({tag:S.tag,nacht:S.nacht,morgen:S.morgen,feuer:feuer.kraft,spannung:S.spannung,glocken:S.kuhV,wasser:ORT.brunnen,ohr:[S.x,S.z],x:ORT.feuer[0],z:ORT.feuer[1]})
   const p=klemm((S.pegel||0)/.12,0,1),m=el('pegel');m.style.setProperty('--p',Math.sqrt(p).toFixed(3));m.classList.toggle('hoert',stimme.spricht)
   el('enge').style.opacity=.35+.6*S.spannung
 }
@@ -288,7 +319,7 @@ function pause(an){if(!S.laeuft)return;S.pausiert=an;el('pausenblatt').hidden=!a
 function stummBild(){el('mikro').hidden=!S.mikro;el('mikro').classList.toggle('stumm',stimme?.stumm);el('mikro').setAttribute('aria-label',stimme?.stumm?'Mikro ist stumm, einschalten':'Mikro ist an, stumm schalten');el('stummtext').textContent=stimme?.stumm?'Mikro wieder einschalten':'Mikro stumm schalten';el('stummtext').hidden=!S.mikro;el('pfiff').hidden=S.mikro&&!stimme?.stumm;el('pegel').hidden=!S.mikro||stimme?.stumm}
 const stummUm=()=>{stimme.stumm=!stimme.stumm;stimme.verwerfe();stummBild()}
 el('mikro').onclick=stummUm;el('stummtext').onclick=stummUm;el('halt').onclick=()=>pause(true);el('weiter').onclick=()=>pause(false);el('schluss').onclick=()=>{pause(false);beende()}
-el('utknopf').onclick=()=>{S.ut=!S.ut;el('utknopf').textContent='Untertitel: '+(S.ut?'an':'aus');if(!S.ut)el('ut').hidden=true}
+for(const n of ['utknopf','utmenue'])el(n).onclick=()=>{S.ut=!S.ut;for(const m of ['utknopf','utmenue'])el(m).textContent='Untertitel: '+(S.ut?'an':'aus');if(!S.ut)el('ut').hidden=true}
 export function aufraeumen(){
   // Alle Aufnahmen überschreiben und das Mikro freigeben.
   stimme?.schliesse();for(const k in S.clips)verwische(S.clips[k]);S.clips={};S.echos=[];S.spur=[];S.lampenspur=[];S.laute=[];S.letzterLaut=null
@@ -300,8 +331,10 @@ function beende(){
 export function abspann(titel,text){hud.hidden=true;el('ausgang').textContent=titel;el('nachwort').textContent=text;el('abspann').hidden=false;aufraeumen()}
 el('nochmal').onclick=beende
 export function neuerLauf(){
+  aufgabe('');for(const n of ['karte','rueck','tipp'])el(n).classList.remove('an');S.foto={};S.merke=null;S.karteBis=0;S.lampenruf=false;S.lupe=1;kamera.zoom=1;kamera.updateProjectionMatrix();luft.ton=(n,x,z)=>S.laeuft&&S.tag>.6&&geraeusch(n,{x,z,v:.5,nah:1.2,rolle:1.5})
+  
   Object.assign(S,{tz:null,lenkt:null,tippBis:0,kapitel:0,frei:false,schaut:true,lampeDa:false,lampeAn:false,hell:1,spannung:0,tag:1,nacht:0,morgen:0,traegt:[],handyDa:false,clips:{},spur:[],lampenspur:[],laute:[],echos:[],ausgang:'',wahl:'',koederOrt:null,kuhV:0,boe:1,blickrahmen:null,holzwurf:null,handywurf:null,beiLaut:null,beiClip:null,beiSchritt:null,jedesBild:null,echoAn:false,echoBesetzt:false,fremdlicht:null,blinkt:undefined,mastT:2.2,lampenrest:1,falterTag:undefined,durchs:false,wackel:0,neige:0,lautSperre:0,greift:0,letzterLaut:null,protokoll:[]})
-  spurFrei=0;uhrBis=0;kuhlicht(0);herde.setze([]);herde.scharf=false;herde.aktiv=true;luft.ziel=null;for(const f of [ben,leo,ich,wanderer]){f.o.visible=false;f.spricht=0}ich.kegel.visible=ich.schein.visible=false;feuer.setze(0);feuer.glut=0;huette.leuchte(0);huette.tuer.rotation.y=0;zelt.glimmen(0);S.haltung='steht';rucksack.visible=true
+  spurFrei=0;uhrBis=0;kuhlicht(0);herde.setze([]);herde.scharf=false;herde.aktiv=true;luft.ziel=null;for(const f of figuren){f.o.visible=false;f.spricht=0};szene.add(schlafsack);schlafsack.visible=false;schlafsack.scale.setScalar(1);huette.innen(false);S.boden=0;S.gefahr=null;S.wehr=false;ich.kegel.visible=ich.schein.visible=false;feuer.setze(0);feuer.glut=0;huette.leuchte(0);huette.tuer.rotation.y=0;zelt.glimmen(0);S.haltung='steht';rucksack.visible=true
 }
 async function starte(mitMikro){
   if(S.laeuft)return;el('start').disabled=el('ohne').disabled=true
@@ -319,10 +352,10 @@ function titelbild(){
   stelle(ben,...ORT.ben,blickAn(ORT.ben,ORT.feuer),'sitzt',-.02);stelle(leo,...ORT.leo,blickAn(ORT.leo,ORT.feuer),'sitzt',-.02);el('blende').style.opacity=0
   if(S.laeuft)return;let t=0;const z=ms=>{if(S.laeuft)return;requestAnimationFrame(z);const dt=klemm((ms-t)/1000,.001,.05);t=ms;S.uhr+=dt;S.yaw=-.62+.05*Math.sin(S.uhr*.13);ben.pose(S.uhr,dt);leo.pose(S.uhr,dt);zeichne(dt)};requestAnimationFrame(z)
 }
-ctx=new (window.AudioContext||window.webkitAudioContext)();ton=new Ton(ctx);stimme=new Stimme(ctx,{laut:eigenerLaut,fertig:fertigerClip})
+ctx=new (window.AudioContext||window.webkitAudioContext)();ton=new Ton(ctx);stimme=new Stimme(ctx,{laut:eigenerLaut,fertig:fertigerClip,eigen:()=>ton.eigenpegel()})
 el('start').onclick=()=>starte(true);el('ohne').onclick=()=>starte(false);el('start').disabled=el('ohne').disabled=false;el('start').textContent='Mit Mikro spielen'
 // Beim Abbruch enden auch Nebenhandlungen, auf die niemand wartet (Figuren unterwegs). Das ist gewollt und kein Fehler.
 addEventListener('unhandledrejection',e=>{if(e.reason===ABBRUCH)e.preventDefault()})
 addEventListener('visibilitychange',()=>{if(document.hidden&&S.laeuft)pause(true)});addEventListener('pagehide',()=>{aufraeumen()})
 titelbild();requestAnimationFrame(bild)
-if(test)window.spiel={S,luft,wirf,herde,koerper,kuehe,tippe,schalteLampe,drehe,trifft,schritt,zeichne,beende,maler,eigenerLaut,fertigerClip,ORT,stimme,ton,ich,ben,leo,wanderer,jetzt,feuer,zelt,setzeStick:(a,b)=>{dx=a;dz=b},hud,V,kamera}
+if(test)window.spiel={S,luft,wirf,herde,koerper,kuehe,tippe,schalteLampe,drehe,trifft,schritt,zeichne,beende,maler,eigenerLaut,fertigerClip,ORT,stimme,ton,ich,ben,leo,wanderer,jetzt,feuer,zelt,setzeStick:(a,b)=>{dx=a;dz=b},beine:kuehe.flatMap(k=>k.beine||[]),schilder:()=>schilder.filter(s=>s.an).map(s=>s.e.textContent.trim()),hud,V,kamera}
